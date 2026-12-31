@@ -194,10 +194,9 @@ nav .ic{width:25px;height:25px;stroke-width:1.8}
 main.fit{overflow-x:hidden;touch-action:pan-y;display:flex;flex-direction:column;gap:12px;padding-bottom:12px}
 main.fit>*{flex:none;width:100%;margin-top:0;margin-bottom:0}
 main.fit>.punch{min-height:58px;display:grid;place-content:center;text-align:center}main.fit>.awaybtn{min-height:48px}
-/* カレンダー上部の集計（過不足・実労働・月目標） */
-.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 6px;text-align:center;padding:10px 8px}
-.tiles div{font-size:17px;font-weight:600;white-space:nowrap}.tiles small{display:block;font-size:11px;font-weight:400;color:var(--sub)}
-.tiles.t4{grid-template-columns:repeat(4,minmax(0,1fr))}.t4 div{font-size:15px}
+/* カレンダー上部の「残業時間」。左に見出し、右にその月の残業時間を大きく出します */
+.otsum{display:flex;align-items:center;justify-content:space-between;padding:8px 16px;font-size:17px}
+.otsum b{font-size:28px;font-weight:700;line-height:1.2;white-space:nowrap}
 /* カレンダー本体。日付の枠は塗らず、週の間（横）と曜日の間（縦）に同じ色の細い線を引きます */
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:var(--card);border-radius:12px;padding:0 4px;grid-template-rows:26px;grid-auto-rows:minmax(50px,1fr)}
 main.fit>.cal{flex:1 0 auto}
@@ -234,7 +233,7 @@ main.fit>.cal{flex:1 0 auto}
   :root{--row:32px}
   main.fit{gap:8px;padding-top:calc(env(safe-area-inset-top) + 6px);padding-bottom:8px}
   main.fit h1{font-size:22px}main.fit .big{font-size:32px}main.fit .big.s{font-size:24px}
-  main.fit .card:not(.list):not(.tiles){padding-top:8px;padding-bottom:8px}main.fit .gh{margin-bottom:3px}main.fit .gf{margin-top:3px}
+  main.fit .card:not(.list):not(.otsum){padding-top:8px;padding-bottom:8px}main.fit .gh{margin-bottom:3px}main.fit .gf{margin-top:3px}
   main.fit .bar{margin:5px 0}main.fit>.punch{min-height:50px}main.fit>.awaybtn{min-height:44px}
   main.fit .rowb{min-height:38px;padding-top:4px;padding-bottom:4px}main.fit .alert span{-webkit-line-clamp:1}
   .cal{grid-auto-rows:minmax(44px,1fr)}
@@ -545,8 +544,8 @@ function home(){
  return `<div class="row sp"><h1>${md(t)}</h1><button class="txt" data-act="leave" aria-label="年休の残りを見る">年休残：${lv(C.computeLeave(D,t).total)}</button></div>
  ${al.length?`<div class="card list">${alertBtn(al[0],al.length>1?al.length:0)}</div>`:''}
  <section><h2 class="gh">${m.hasHoliday?'通常日':'今月'}の過不足（今日時点）</h2><div class="card"><div class="row sp" style="align-items:baseline"><div class="big ${cls(m.balance)}">${C.fmtH(m.balance)}</div><div class="sub" style="text-align:right">${m.hasHoliday?`振出・休出 <b class="${cls(m.holiday)}">${C.fmtH(m.holiday)}</b><br>残業合計 <b>${C.fmtH(m.overtime,false)}</b>`:m.balance?`${C.fmtHM(m.balance)}${m.balance>0?'の残業':'の不足'}`:'過不足なし'}</div></div>
- <div class="bar" role="img" aria-label="月目標の${Math.round(pct)}%"><i style="width:${pct}%"></i></div>
- <div class="row sp sub"><span>月目標 ${C.fmtH(m.done,false)} / ${C.fmtH(m.target,false)}</span><span>${rest>0?`残り${C.fmtH(rest,false)}・${m.remainDays}日`:'目標達成'}</span></div></div></section>
+ <div class="bar" role="img" aria-label="今月の勤務時間の進み具合 ${Math.round(pct)}%"><i style="width:${pct}%"></i></div>
+ <div class="sub" style="text-align:right">${rest>0?`残り${C.fmtH(rest,false)}・${m.remainDays}日`:'目標達成'}</div></div></section>
  ${btn}
  <section><h2 class="gh">${k===t?'今日':md(k)+'から勤務中'}</h2><div class="card list"><div class="kv day" style="padding-right:0">${kv('出勤〜退勤',time)}${kv('休憩',r&&!off?r.breakMinutes+'分':'—')}${kv('離業',c.away?C.fmtHM(c.away):'—')}${kv('実労働',C.fmtHM(c.worked))}${kv('過不足',c.status==='done'?C.fmtH(c.balance):'—',c.status==='done'?cls(c.balance):'')}</div>
  ${rowBtn('勤務時間を修正','day',k,'act')}</div>${c.coreWarn?'<p class="gf bad">離業がコアタイムと重なっています</p>':''}</section>`;}
@@ -562,7 +561,7 @@ function punch(kind){
   if(kind==='back'&&oa)oa.end=t;},`${{in:'出勤',out:'退勤',awaystart:'離業開始',back:'戻り'}[kind]} ${t}`,true);}
 
 /* ---------- カレンダー ---------- */
-/* カレンダー：月の集計と、日ごとの過不足・勤務区分 */
+/* カレンダー：その月の残業時間（レポートの「残業合計」と同じ値）と、日ごとの過不足・勤務区分 */
 function cal(){
  const t=today(),ds=C.datesOf(ym),m=C.monthSummary(D,ym,t);
  const cells=ds.map(x=>{const r=D.records[x],c=C.dayCalc(D,x),wd=C.isWorkday(D,x);
@@ -570,7 +569,7 @@ function cal(){
   const v=c.status==='done'&&!(r&&C.isOffCat(r.category)&&!c.balance)?`<span class="${cls(c.balance)}">${C.fmtH(C.round(c.balance/60,1)*60)}</span>`:c.status==='working'?`<span class="${x===t?'':'bad'}">${x===t?'勤務中':'未退勤'}</span>`:'';
   return `<button class="cell ${wd?'':'off'} ${x===t?'today':''}" data-act="day" data-v="${x}" aria-label="${md(x)}"><b>${+x.slice(8)}</b>${v}${tag}${r?.awayList.length?'<i class="dot"></i>':''}</button>`;}).join('');
  return `<div class="row sp"><button class="nav" data-act="ym" data-v="-1" aria-label="前月">${ic('left')}</button><div class="row"><h1 style="font-size:22px">${+ym.slice(0,4)}年${+ym.slice(5)}月</h1>${ym!==t.slice(0,7)?'<button class="txt" data-act="ym" data-v="0">今月へ</button>':''}</div><button class="nav" data-act="ym" data-v="1" aria-label="翌月">${ic('right')}</button></div>
- <section class="card slide tiles ${m.hasHoliday?'t4':''}"><div class="${cls(m.balance)}"><small>${m.hasHoliday?'通常日':'過不足'}</small>${C.fmtH(m.balance)}</div>${m.hasHoliday?`<div class="${cls(m.holiday)}"><small>振出・休出</small>${C.fmtH(m.holiday)}</div>`:''}<div><small>${m.hasHoliday?'実働＋年休':'実労働＋年休補填'}</small>${C.fmtH(m.worked+m.credit,false)}</div><div><small>月目標</small>${C.fmtH(m.target,false)}</div></section>
+ <section class="card slide otsum"><span>残業時間</span><b class="${cls(m.overtime)}">${C.fmtH(m.overtime,false)}</b></section>
  <div class="cal slide">${[...C.WD].map(w=>`<div class="wd">${w}</div>`).join('')}${'<span></span>'.repeat(C.weekday(ds[0]))}${cells}${'<span></span>'.repeat((42-C.weekday(ds[0])-ds.length)%7)}</div>
  <p class="gf" style="margin:0 16px;width:auto"><i class="dot" style="margin:0 4px 2px 0"></i>離業あり　日付がグレーの日は休日</p>`;}
 
@@ -820,7 +819,7 @@ function moveMonth(to,dx=0){
  ym=to;render();
  for(const e of slides())e.animate([{transform:`translateX(${dir*W+dx}px)`},{transform:'none'}],EASE);}
 /* 反応するのはカレンダーの日付の枠と内訳の枠の中だけ */
-let sw=null;const canSwipe=t=>!S&&!!t.closest('.slide:not(.tiles)');
+let sw=null;const canSwipe=t=>!S&&!!t.closest('.slide:not(.otsum)');
 const drag=dx=>{for(const e of slides())e.style.transform=dx?`translateX(${dx}px)`:'';};
 const back=dx=>{drag(0);if(dx&&!still())for(const e of slides())e.animate([{transform:`translateX(${dx}px)`},{transform:'none'}],EASE);};
 $('#main').addEventListener('touchstart',e=>{if(sw?.on)back(sw.dx);sw=e.touches.length===1&&canSwipe(e.target)?{x:e.touches[0].clientX,y:e.touches[0].clientY,dx:0,on:false}:null;},{passive:true});
