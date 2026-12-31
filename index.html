@@ -62,7 +62,8 @@ input[type=checkbox]{width:50px;height:30px;min-height:0;border-radius:15px;padd
 #toast{position:absolute;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 72px);margin:auto;max-width:420px;background:#f1f5f9;color:#0f172a;border-radius:12px;padding:6px 8px 6px 16px;display:flex;align-items:center;justify-content:space-between;min-height:48px;z-index:12}#toast[hidden]{display:none}#toast button{background:none;color:#1d4ed8;font-weight:600}
 svg text{fill:var(--sub);font-size:10px}
 /* 設定以外は1画面に収める。画面が極端に低いときだけスクロールになる */
-main.fit{touch-action:pan-y;display:flex;flex-direction:column;gap:10px;padding-bottom:12px}
+#ghost{position:absolute;inset:0;overflow:hidden;pointer-events:none}#ghost>*{position:absolute;margin:0!important}
+main.fit{overflow-x:hidden;touch-action:pan-y;display:flex;flex-direction:column;gap:10px;padding-bottom:12px}
 main.fit>*{flex:none;width:100%;margin-top:0;margin-bottom:0}
 main.fit .card{padding:12px 14px}main.fit .warn{padding:8px 12px;font-size:13px}
 main.fit .big{font-size:44px}main.fit .seg button{min-height:36px}
@@ -85,7 +86,7 @@ main.fit .tight dl{gap:3px 12px;font-size:15px}
 <body>
 <main id="main"></main>
 <nav id="nav" aria-label="メインメニュー"></nav>
-<div id="sheet"></div><div id="dialog"></div>
+<div id="ghost" aria-hidden="true" inert></div><div id="sheet"></div><div id="dialog"></div>
 <div id="toast" role="status" hidden></div>
 <script id="core">
 /* 計算ロジック（画面に依存しない）。時間の内部単位: 勤務=分、年休=時間 */
@@ -344,8 +345,8 @@ function cal(){
   const v=c.status==='done'&&!(r&&C.isOffCat(r.category)&&!c.balance)?`<span class="${cls(c.balance)}">${C.fmtH(C.round(c.balance/60,1)*60)}</span>`:c.status==='working'?`<span class="${x===t?'':'bad'}">${x===t?'勤務中':'未退勤'}</span>`:'';
   return `<button class="cell ${wd?'':'off'} ${x===t?'today':''}" data-act="day" data-v="${x}" aria-label="${md(x)}"><b>${+x.slice(8)}</b>${v}${tag}${r?.awayList.length?'<i class="dot" title="離業あり"></i>':''}</button>`;}).join('');
  return `<div class="row sp"><button data-act="ym" data-v="-1" aria-label="前月">‹</button><div class="row"><h1>${+ym.slice(0,4)}年${+ym.slice(5)}月</h1>${ym!==t.slice(0,7)?'<button class="badge" data-act="ym" data-v="0">今月へ</button>':''}</div><button data-act="ym" data-v="1" aria-label="翌月">›</button></div>
- <section class="card tiles ${m.hasHoliday?'t4':''}"><div class="${cls(m.balance)}"><small>${m.hasHoliday?'通常日':'過不足'}</small>${C.fmtH(m.balance)}</div>${m.hasHoliday?`<div class="${cls(m.holiday)}"><small>振出・休出</small>${C.fmtH(m.holiday)}</div>`:''}<div><small>${m.hasHoliday?'実働＋年休':'実労働＋年休補填'}</small>${C.fmtH(m.worked+m.credit,false)}</div><div><small>月目標</small>${C.fmtH(m.target,false)}</div></section>
- <div class="cal">${[...C.WD].map(w=>`<div class="wd">${w}</div>`).join('')}${'<span></span>'.repeat(C.weekday(ds[0]))}${cells}</div>
+ <section class="card slide tiles ${m.hasHoliday?'t4':''}"><div class="${cls(m.balance)}"><small>${m.hasHoliday?'通常日':'過不足'}</small>${C.fmtH(m.balance)}</div>${m.hasHoliday?`<div class="${cls(m.holiday)}"><small>振出・休出</small>${C.fmtH(m.holiday)}</div>`:''}<div><small>${m.hasHoliday?'実働＋年休':'実労働＋年休補填'}</small>${C.fmtH(m.worked+m.credit,false)}</div><div><small>月目標</small>${C.fmtH(m.target,false)}</div></section>
+ <div class="cal slide">${[...C.WD].map(w=>`<div class="wd">${w}</div>`).join('')}${'<span></span>'.repeat(C.weekday(ds[0]))}${cells}</div>
  <div class="sub" style="font-size:12px"><i class="dot" style="display:inline-block"></i> 離業あり　日付が赤い日は休日</div>`;}
 
 /* ---------- 日の編集シート ---------- */
@@ -482,9 +483,12 @@ function chart(ms,W,H){
   halo='paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round;fill:var(--tx)',
   zero=y=>`<line x1="0" x2="${R}" y1="${y(0)}" y2="${y(0)}" stroke="#64748b"/>`;
  const pts=ms.map((m,i)=>({i,v:m.cum===null?null:m.cum/60})).filter(p=>p.v!==null),last=pts[pts.length-1],ch=Math.max(10,last?last.v:0)*1.15,yc=scale(ch,0,16,mid);
+ /* 実績のない月は点線: 先の月は横ばい、初期値より前の月は初期値の合計まで均等につなぐ */
+ const f=pts[0],guides=[];if(!last)guides.push([[0,0],[11,0]]);else{if(f.i>0)guides.push([[0,f.v/(f.i+1)],[f.i,f.v]]);if(last.i<11)guides.push([[last.i,last.v],[11,last.v]]);}
  const up=ms.map(m=>m.s.overtime/60),dn=ms.map(m=>m.s.deficit/60),hi=Math.max(10,...up)*1.15,lo=Math.min(0,...dn),y=scale(hi,lo,mid+22,B-(lo<0?13:0));
  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${last?`年間累計 ${C.round(last.v,1)}時間。`:''}月別の過不足 ${ms.filter(m=>m.s.hasData).map(m=>`${+m.ym.slice(5)}月 残業${C.round(m.s.overtime/60,1)} 不足${C.round(-m.s.deficit/60,1)}`).join('、')}">
  ${limits([g.yearlyOvertimeLimit,g.yearlyOvertimeMax],yc,ch)}${zero(yc)}
+ ${guides.map(g=>`<polyline points="${g.map(([i,v])=>`${cx(i)},${yc(v)}`).join(' ')}" fill="none" stroke="var(--sub)" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/>`).join('')}
  ${last?`<polyline points="${pts.map(p=>`${cx(p.i)},${yc(p.v)}`).join(' ')}" fill="none" stroke="var(--tx)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${pts.map(p=>`<circle cx="${cx(p.i)}" cy="${yc(p.v)}" r="${p===last?4:2.5}" fill="var(--tx)" stroke="var(--card)" stroke-width="${p===last?2:0}"/>`).join('')}<text x="${cx(last.i)+bw/2}" y="${yc(last.v)-8}" text-anchor="end" style="${halo};font-weight:700">${C.round(last.v,1)}</text>`:''}
  ${limits([g.monthlyOvertimeLimit,g.monthlyOvertimeMax],y,hi)}
  ${ms.map((m,i)=>{const x=i*bw+4;return [up[i],dn[i]].map(v=>{const a=y(Math.max(0,v)),b=y(Math.min(0,v));return m.s.hasData&&v?`<rect x="${x}" width="${bw-8}" y="${a}" height="${Math.max(2,b-a)}" rx="3" fill="var(--${v>0?'plus':'minus'})"/><text x="${cx(i)}" y="${v>0?a-4:b+11}" text-anchor="middle" style="${halo}">${C.round(v,1)}</text>`:'';}).join('')+`<text x="${cx(i)}" y="${H-4}" text-anchor="middle">${+m.ym.slice(5)}月</text>`;}).join('')}
@@ -494,7 +498,7 @@ const yearMonths=()=>{const t=today();return C.yearOvertime(D,ym,t).months.map(m
 function repOt(){
  const s=C.monthSummary(D,ym,today()),Y=C.yearOvertime(D,ym,today()),g=D.settings,yo=Y.total>g.yearlyOvertimeLimit*60,cap=yo?g.yearlyOvertimeMax:g.yearlyOvertimeLimit,ys=k=>k.replace(/-0?/,'/'),f=v=>C.fmtH(v,false),T=(n,v,c='')=>`<div class="${c}"><small>${n}</small>${v}</div>`;
  return `<section class="card grow1"><div class="row sp"><h2>月別の過不足（h）</h2><span class="sub"><b style="color:var(--tx)">━</b> 累計　<span class="plus">■</span> 残業　<span class="minus">■</span> 不足</span></div><div id="chart"></div></section>
- <section class="card"><div class="row sp" style="margin-bottom:8px"><button data-act="ym" data-v="-1" aria-label="前月">‹</button><h2 style="margin:0">${+ym.slice(0,4)}年${+ym.slice(5)}月の内訳</h2><button data-act="ym" data-v="1" aria-label="翌月">›</button></div>
+ <section class="card slide"><div class="row sp" style="margin-bottom:8px"><button data-act="ym" data-v="-1" aria-label="前月">‹</button><h2 style="margin:0">${+ym.slice(0,4)}年${+ym.slice(5)}月の内訳</h2><button data-act="ym" data-v="1" aria-label="翌月">›</button></div>
  <div class="tiles t4">${T('通常日',C.fmtH(s.balance),cls(s.balance))}${T('振出・休出',C.fmtH(s.holiday),cls(s.holiday))}${T('残業合計',f(s.overtime))}${T('不足合計',f(-s.deficit))}${T('実労働',f(s.worked))}${T('休出',f(s.holidayWork))}${T('深夜',f(s.night))}${T('離業',f(s.away))}</div><div class="sub" style="font-size:11px;margin-top:6px">深夜（22〜5時）と休出は実労働に含まれます。</div></section>
  <section class="card"><div class="row sp"><h2 style="margin:0">年間の残業</h2><span><b class="${yo?'bad':''}">${f(Y.total)}</b> / ${yo?'最大':''}${cap}h</span></div><div class="bar"><i style="width:${Math.min(100,Y.total/60/cap*100)}%;background:var(--plus)"></i></div><div class="row sp sub" style="font-size:12px"><span>${ys(Y.start)}〜${ys(Y.end)}</span><span>月${g.monthlyOvertimeLimit}h超え <b class="${Y.count>g.overtimeExceedMax?'bad':''}">${Y.count}回</b> / ${g.overtimeExceedMax}回</span></div></section>
  <div class="row"><button class="grow" data-act="csvm">${+ym.slice(5)}月をCSV出力</button><button class="grow" data-act="csva">全期間をCSV出力</button></div>`;}
@@ -540,7 +544,7 @@ const ACT={
  tab:v=>{hideToast();if(S)close();tab=v;if(v!=='report')ym=today().slice(0,7);render();$('#main').scrollTop=0;},leave:()=>{if(S)close();tab='report';rep='leave';render();$('#main').scrollTop=0;},
  ot:()=>{if(S)close();tab='report';rep='ot';ym=today().slice(0,7);render();},
  in:()=>punch('in'),out:()=>punch('out'),awaystart:()=>punch('awaystart'),back:()=>punch('back'),
- ym:v=>{ym=v==='0'?today().slice(0,7):C.addMonths(ym,+v);render();},rep:v=>{rep=v;render();},day:openDay,close:tryClose,
+ ym:v=>moveMonth(v==='0'?today().slice(0,7):C.addMonths(ym,+v)),rep:v=>{rep=v;render();},day:openDay,close:tryClose,
  wd:v=>{const r=S.r;S.wd=!!v;if(S.wd&&isHol(r.category)||!S.wd&&!isHol(r.category)){if(C.isHalf(r.category)&&r.breakMinutes===0)r.breakMinutes=D.settings.defaultBreakMinutes;r.category=!S.wd&&r.clockIn?'holiday_work':'normal';}S.dirty=true;drawSheet();},
  cat:v=>{const r=S.r,was=C.isHalf(r.category),is=C.isHalf(v),b=D.settings.defaultBreakMinutes;if(is&&!was&&r.breakMinutes===b)r.breakMinutes=0;if(was&&!is&&r.breakMinutes===0)r.breakMinutes=b;r.category=v;if(v==='swap_work'&&!r.swapOff)r.swapOff=nextFree();if(v==='hourly_leave'&&!r.hourlyLeaveHours)r.hourlyLeaveHours=1;S.dirty=true;drawSheet();},
  std:()=>{S.r.clockIn=D.settings.defaultStartTime;S.r.clockOut=D.settings.defaultEndTime;S.dirty=true;drawSheet();},
@@ -556,11 +560,29 @@ const ACT={
  reset:async()=>{if(await ask('データを初期化しますか？','すべての記録と設定を削除します。先にバックアップを保存することをおすすめします。','初期化する',1))commit(()=>{D=C.defaults(today());},'初期化しました',true);}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;if(b.dataset.act==='backdrop'){if(e.target===b)tryClose();return;}ACT[b.dataset.act](b.dataset.v);});
 /* 左右スワイプで月を切り替える（左へ=翌月、右へ=前月） */
+const slides=()=>[...document.querySelectorAll('#main .slide')],still=()=>matchMedia('(prefers-reduced-motion:reduce)').matches,EASE={duration:260,easing:'cubic-bezier(.2,.8,.2,1)'};
+/* 表示はすぐ切り替え、元の月の写し(#ghost)を外へ、新しい月を反対側から流し込む */
+function moveMonth(to,dx=0){
+ const dir=to>ym?1:-1,W=innerWidth,g=$('#ghost');g.innerHTML='';
+ if(to===ym)return;
+ if(still()){ym=to;render();return;}
+ const o=g.getBoundingClientRect();
+ for(const e of slides()){const b=e.getBoundingClientRect(),c=e.cloneNode(true);c.style.cssText+=`;transform:none;left:${b.left-o.left}px;top:${b.top-o.top}px;width:${b.width}px;height:${b.height}px`;g.append(c);
+  c.animate([{transform:'none'},{transform:`translateX(${-dir*W-dx}px)`}],{...EASE,fill:'forwards'}).onfinish=()=>c.remove();}
+ ym=to;render();
+ for(const e of slides())e.animate([{transform:`translateX(${dir*W+dx}px)`},{transform:'none'}],EASE);}
 let sw=null;const canSwipe=()=>!S&&(tab==='cal'||tab==='report'&&rep==='ot');
-$('#main').addEventListener('touchstart',e=>{sw=e.touches.length===1&&canSwipe()?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null;},{passive:true});
-$('#main').addEventListener('touchcancel',()=>{sw=null;});
-$('#main').addEventListener('touchend',e=>{if(!sw)return;const t=e.changedTouches[0],dx=t.clientX-sw.x,dy=t.clientY-sw.y;sw=null;
- if(Math.abs(dx)<50||Math.abs(dx)<Math.abs(dy)*1.5)return;if(e.cancelable)e.preventDefault();hideToast();ACT.ym(dx<0?1:-1);},{passive:false});
+const drag=dx=>{for(const e of slides())e.style.transform=dx?`translateX(${dx}px)`:'';};
+const back=dx=>{drag(0);if(dx&&!still())for(const e of slides())e.animate([{transform:`translateX(${dx}px)`},{transform:'none'}],EASE);};
+$('#main').addEventListener('touchstart',e=>{if(sw?.on)back(sw.dx);sw=e.touches.length===1&&canSwipe()?{x:e.touches[0].clientX,y:e.touches[0].clientY,dx:0,on:false}:null;},{passive:true});
+$('#main').addEventListener('touchmove',e=>{if(!sw)return;const dx=e.touches[0].clientX-sw.x,dy=e.touches[0].clientY-sw.y;
+ if(!sw.on){if(Math.max(Math.abs(dx),Math.abs(dy))<10)return;if(Math.abs(dx)<Math.abs(dy)*1.5){sw=null;return;}sw.on=true;}
+ sw.dx=dx;if(!still())drag(dx);},{passive:true});
+$('#main').addEventListener('touchcancel',()=>{if(sw?.on)back(sw.dx);sw=null;});
+$('#main').addEventListener('touchend',e=>{if(!sw)return;const t=e.changedTouches[0],dx=t.clientX-sw.x,dy=t.clientY-sw.y,on=sw.on;sw=null;
+ if(on&&e.cancelable)e.preventDefault();
+ if(Math.abs(dx)<50||Math.abs(dx)<Math.abs(dy)*1.5){if(on)back(dx);return;}
+ if(e.cancelable)e.preventDefault();hideToast();moveMonth(C.addMonths(ym,dx<0?1:-1),on&&!still()?dx:0);},{passive:false});
 document.addEventListener('input',e=>{const t=e.target;if(!S)return;
  if(S.type==='erase'){S[t.dataset.e]=t.value;$('#info').innerHTML=eraseInfo();$('[data-act=erase]').disabled=!eraseKeys().length;return;}
  S.dirty=true;if(S.type!=='day')return;
