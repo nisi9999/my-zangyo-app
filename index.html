@@ -61,6 +61,24 @@ input[type=checkbox]{width:50px;height:30px;min-height:0;border-radius:15px;padd
 .log{border-top:1px solid var(--line);padding:8px 0;font-size:14px}.log:first-of-type{border-top:0}
 #toast{position:absolute;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 72px);margin:auto;max-width:420px;background:#f1f5f9;color:#0f172a;border-radius:12px;padding:6px 8px 6px 16px;display:flex;align-items:center;justify-content:space-between;min-height:48px;z-index:12}#toast[hidden]{display:none}#toast button{background:none;color:#1d4ed8;font-weight:600}
 svg text{fill:var(--sub);font-size:10px}
+/* 設定以外は1画面に収める。画面が極端に低いときだけスクロールになる */
+main.fit{display:flex;flex-direction:column;gap:10px;padding-bottom:12px}
+main.fit>*{flex:none;width:100%;margin-top:0;margin-bottom:0}
+main.fit .card{padding:12px 14px}main.fit .warn{padding:8px 12px;font-size:13px}
+main.fit .big{font-size:44px}main.fit .seg button{min-height:36px}
+.warn span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+main.fit>.punch{flex:1 0 76px;min-height:0;max-height:220px;display:grid;place-content:center;text-align:center}
+main.fit>.awaybtn{min-height:54px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 6px;text-align:center}
+.tiles div{font-size:16px;font-weight:600;white-space:nowrap}.tiles small{display:block;font-size:11px;font-weight:400;color:var(--sub)}
+main.fit>.cal{flex:1 0 auto;grid-auto-rows:minmax(50px,1fr);grid-template-rows:auto}
+main.fit .cell{min-height:0;overflow:hidden}
+.grow1{flex:1 0 170px!important;display:flex;flex-direction:column;min-height:0;max-height:380px}
+#chart{flex:1;min-height:0}#chart svg{display:block}
+.hist{flex:1 0 84px!important;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.hist .log{white-space:nowrap;padding:5px 0;font-size:13px}.hist .log .grow{overflow:hidden;text-overflow:ellipsis}
+main.fit .tight dl{gap:3px 12px;font-size:15px}
+@media (max-height:700px){main.fit>.punch{flex-basis:56px}main.fit .warn span{-webkit-line-clamp:1}main.fit{gap:7px;padding-top:calc(env(safe-area-inset-top) + 8px);padding-bottom:8px}main.fit .card{padding:9px 12px}main.fit .big{font-size:34px}main.fit h2{margin-bottom:4px}main.fit .bar{margin:5px 0 4px}main.fit>.awaybtn{min-height:46px}main.fit>.cal{grid-auto-rows:minmax(44px,1fr)}}
 </style>
 </head>
 <body>
@@ -238,11 +256,12 @@ const ICON={home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1
 const TABS=[['home','ホーム'],['cal','カレンダー'],['report','レポート'],['set','設定']];
 function render(){
  $('#nav').innerHTML=TABS.map(([k,n])=>`<button data-act="tab" data-v="${k}" ${tab===k?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${n}</button>`).join('');
- $('#main').innerHTML={home,cal,report,set}[tab]();}
+ const m=$('#main');m.className=tab==='set'?'':'fit';m.innerHTML={home,cal,report,set}[tab]();
+ if(tab==='report')fitReport();}
 
 /* ---------- ホーム ---------- */
 function alerts(t){
- const a=[],add=(m,act,v,hard)=>a.push(`<button class="warn ${hard?'hard':''}" data-act="${act}" data-v="${v||''}">${m}</button>`);
+ const a=[],add=(m,act,v,hard)=>a.push({m,act,v,hard});
  if(loadError)add('保存データを読み込めなかったため、初期状態で起動しました。設定からバックアップを読み込んでください。','tab','set',1);
  if(!D.initialValues.configured)add('はじめに初期値（年休の残り・今月の残業実績）を入力してください ›','initial');
  const m=C.monthSummary(D,t.slice(0,7),t),act=C.activeDate(D,new Date()),miss=[...C.monthSummary(D,C.addMonths(t.slice(0,7),-1),t).missing,...m.missing].filter(x=>x!==act);
@@ -255,25 +274,27 @@ function alerts(t){
   if(y.dutyDays<5&&C.addDays(y.next,-90)<=t)add(`年休の年5日取得まであと${C.round(5-y.dutyDays)}日（期限 ${jy(C.addDays(y.next,-1))}） ›`,'leave');
   if(old.hours>0&&C.addDays(old.expires,-60)<=t)add(`前々年度分の年休 ${lv(old.hours)} が ${jy(old.expires)} に失効します ›`,'leave');
   if(y.hourlyUsed>y.hourlyMax)add(`時間休が年間上限（${y.hourlyMax}時間）を超えています ›`,'leave','',1);}
- return a.join('');}
+ return a.sort((x,y)=>(y.hard||0)-(x.hard||0));}
+const alertBtn=(x,more)=>`<button class="warn ${x.hard?'hard':''}" data-act="${more?'alerts':x.act}" data-v="${more?'':x.v||''}"><span>${more?`<b>お知らせ${more}件</b>　`:''}${x.m}</span></button>`;
+const alertSheet=()=>`<div class="row sp" style="margin-bottom:10px"><h2 style="margin:0">お知らせ</h2><button class="ghost" data-act="close">閉じる</button></div>${alerts(today()).map(x=>alertBtn(x)).join('')}`;
 function home(){
  const now=new Date(),t=today(),k=C.activeDate(D,now),r=D.records[k],nm=now.getHours()*60+now.getMinutes()+(k!==t?1440:0),c=C.dayCalc(D,k,nm),m=C.monthSummary(D,t.slice(0,7),t);
  const cat=r?.category||'normal',off=C.isOffCat(cat),wd=C.isWorkday(D,k),oa=r?.awayList.find(a=>a.start&&!a.end),pct=m.target?Math.min(100,m.done/m.target*100):0,rest=m.target-m.done;
+ const al=alerts(t),T=(n,v,c='')=>`<div class="${c}"><small>${n}</small>${v}</div>`;
  let btn;
- if(off)btn=`<div class="card" style="text-align:center;padding:36px 16px"><div style="font-size:22px;font-weight:700" class="leave">今日は${cat==='full_leave'?'年休':C.CATS[cat]}です</div></div>`;
- else{btn=(C.isHalf(cat)?`<p class="leave" style="text-align:center;margin:0 0 8px">${C.CATS[cat]}の日です（${C.round(D.settings.standardWorkHours/2)}hを補填）</p>`:!wd?'<p class="sub" style="text-align:center;margin:0 0 8px">休日です。打刻すると休日出勤になります</p>':'')
-  +(c.status==='working'?'<button class="punch out" data-act="out">退勤</button>':c.status==='done'?`<div class="punch done" style="display:grid;place-content:center;text-align:center">お疲れさまでした<span style="font-size:14px;font-weight:400">${r.clockOut} 退勤</span></div>`:'<button class="punch" data-act="in">出勤</button>')
-  +(c.status==='working'?`<button class="awaybtn ${oa?'on':''}" data-act="${oa?'back':'awaystart'}">${oa?`離業から戻る（${oa.start}〜）`:'離業開始'}</button>`:'');}
- return `<div class="row sp" style="margin-bottom:12px"><h1>${md(t)}</h1><button class="badge" data-act="leave">年休残：${lv(C.computeLeave(D,t).total)}</button></div>${alerts(t)}
- <section class="card"><div class="sub">今月の過不足（今日時点）</div><div class="big ${cls(m.balance)}">${C.fmtH(m.balance)}</div><div class="sub">${m.balance?`${C.fmtHM(m.balance)}${m.balance>0?'の残業':'の不足'}`:'過不足なし'}</div>
+ if(off)btn=`<div class="punch done leave">今日は${cat==='full_leave'?'年休':C.CATS[cat]}です</div>`;
+ else btn=(C.isHalf(cat)?`<p class="leave" style="text-align:center;font-size:14px">${C.CATS[cat]}の日です（${C.round(D.settings.standardWorkHours/2)}hを補填）</p>`:!wd?'<p class="sub" style="text-align:center">休日です。打刻すると休日出勤になります</p>':'')
+  +(c.status==='working'?'<button class="punch out" data-act="out">退勤</button>':c.status==='done'?'<div class="punch done">お疲れさまでした</div>':'<button class="punch" data-act="in">出勤</button>')
+  +(c.status==='working'?`<button class="awaybtn ${oa?'on':''}" data-act="${oa?'back':'awaystart'}">${oa?`離業から戻る（${oa.start}〜）`:'離業開始'}</button>`:'');
+ return `<div class="row sp"><h1>${md(t)}</h1><button class="badge" data-act="leave">年休残：${lv(C.computeLeave(D,t).total)}</button></div>${al.length?alertBtn(al[0],al.length>1?al.length:0):''}
+ <section class="card"><div class="sub">今月の過不足（今日時点）</div><div class="row sp" style="align-items:baseline"><div class="big ${cls(m.balance)}">${C.fmtH(m.balance)}</div><div class="sub">${m.balance?`${C.fmtHM(m.balance)}${m.balance>0?'の残業':'の不足'}`:'過不足なし'}</div></div>
  <div class="bar" role="img" aria-label="月目標の${Math.round(pct)}%"><i style="width:${pct}%"></i></div>
  <div class="row sp sub"><span>月目標 ${C.fmtH(m.done,false)} / ${C.fmtH(m.target,false)}</span><span>${rest>0?`残り${C.fmtH(rest,false)}・${m.remainDays}日`:'目標達成'}</span></div></section>
  ${btn}
- <section class="card"><div class="row sp"><h2 style="margin:0">${k===t?'今日':md(k)+'から勤務中'}</h2></div>
- <dl style="margin-top:10px"><dt>出勤</dt><dd>${r?.clockIn||'—'}</dd><dt>退勤</dt><dd>${r?.clockOut||'—'}</dd><dt>休憩</dt><dd>${r&&!off?r.breakMinutes+'分':'—'}</dd><dt>離業</dt><dd class="${c.away?'away':''}">${c.away?C.fmtHM(c.away):'—'}</dd><dt>実労働</dt><dd><b>${C.fmtHM(c.worked)}</b></dd>${c.status==='done'?`<dt>過不足</dt><dd class="${cls(c.balance)}">${C.fmtH(c.balance)}</dd>`:''}</dl>
- ${c.coreWarn?'<p class="bad" style="margin:10px 0 0">⚠ 離業がコアタイムと重なっています</p>':''}
- <button class="w" style="margin-top:14px" data-act="day" data-v="${k}">勤務時間を修正</button></section>
- <p class="sub" style="text-align:center">ほかの日は、カレンダーで日付をタップすると修正できます</p>`;}
+ <section class="card"><h2>${k===t?'今日':md(k)+'から勤務中'}</h2>
+ <div class="tiles">${T('出勤',r?.clockIn||'—')}${T('退勤',r?.clockOut||'—')}${T('休憩',r&&!off?r.breakMinutes+'分':'—')}${T('離業',c.away?C.fmtHM(c.away):'—',c.away?'away':'')}${T('実労働',C.fmtHM(c.worked))}${T('過不足',c.status==='done'?C.fmtH(c.balance):'—',c.status==='done'?cls(c.balance):'')}</div>
+ ${c.coreWarn?'<p class="bad" style="margin:6px 0 0;font-size:13px">⚠ 離業がコアタイムと重なっています</p>':''}
+ <button class="w" style="margin-top:10px" data-act="day" data-v="${k}">勤務時間を修正</button></section>`;}
 
 function punch(kind){
  const now=new Date(),k=kind==='in'?today():C.activeDate(D,now),t=hhmm(now);
@@ -291,11 +312,10 @@ function cal(){
   const tag=!r||r.category==='normal'?'':`<span class="tag ${c.leaveHours?'':'g'}">${{full_leave:'年休',am_half:'午前休',pm_half:'午後休',hourly_leave:`時休${r.hourlyLeaveHours}h`,absence:'欠勤',special:'特休'}[r.category]}</span>`;
   const v=c.status==='done'&&!(r&&C.isOffCat(r.category)&&!c.balance)?`<span class="${cls(c.balance)}">${C.fmtH(C.round(c.balance/60,1)*60)}</span>`:c.status==='working'?`<span class="${x===t?'':'bad'}">${x===t?'勤務中':'未退勤'}</span>`:'';
   return `<button class="cell ${wd?'':'off'} ${x===t?'today':''}" data-act="day" data-v="${x}" aria-label="${md(x)}"><b>${+x.slice(8)}</b>${v}${tag}${r?.awayList.length?'<i class="dot" title="離業あり"></i>':''}</button>`;}).join('');
- return `<div class="row sp" style="margin-bottom:12px"><button data-act="ym" data-v="-1" aria-label="前月">‹</button><h1>${+ym.slice(0,4)}年${+ym.slice(5)}月</h1><button data-act="ym" data-v="1" aria-label="翌月">›</button></div>
- ${ym!==t.slice(0,7)?'<button class="ghost w" data-act="ym" data-v="0">今月に戻る</button>':''}
- <section class="card"><dl><dt>過不足</dt><dd class="${cls(m.balance)}"><b>${C.fmtH(m.balance)}</b></dd><dt>実労働 ＋ 年休補填</dt><dd>${C.fmtH(m.worked,false)} ＋ ${C.fmtH(m.credit,false)}</dd><dt>月目標</dt><dd>${C.fmtH(m.target,false)}</dd></dl></section>
+ return `<div class="row sp"><button data-act="ym" data-v="-1" aria-label="前月">‹</button><div class="row"><h1>${+ym.slice(0,4)}年${+ym.slice(5)}月</h1>${ym!==t.slice(0,7)?'<button class="badge" data-act="ym" data-v="0">今月へ</button>':''}</div><button data-act="ym" data-v="1" aria-label="翌月">›</button></div>
+ <section class="card tiles"><div class="${cls(m.balance)}"><small>過不足</small>${C.fmtH(m.balance)}</div><div><small>実労働＋年休補填</small>${C.fmtH(m.worked+m.credit,false)}</div><div><small>月目標</small>${C.fmtH(m.target,false)}</div></section>
  <div class="cal">${[...C.WD].map(w=>`<div class="wd">${w}</div>`).join('')}${'<span></span>'.repeat(C.weekday(ds[0]))}${cells}</div>
- <p class="sub"><i class="dot" style="display:inline-block"></i> 離業あり　日付が赤い日は休日</p>`;}
+ <div class="sub" style="font-size:12px"><i class="dot" style="display:inline-block"></i> 離業あり　日付が赤い日は休日</div>`;}
 
 /* ---------- 日の編集シート ---------- */
 function openDay(date){S={type:'day',date,isNew:!D.records[date],r:clone(D.records[date]||C.newRecord(date,D.settings)),wd:C.isWorkday(D,date),dirty:false};drawSheet();}
@@ -342,7 +362,7 @@ function saveDay(){
 function drawSheet(){
  hideToast();
  const old=$('#sheet .sheet'),top=old?old.scrollTop:0;
- const body={day:daySheet,initial:initialSheet,adjust:adjustSheet,holiday:holidaySheet,erase:eraseSheet,memo:()=>`<h2>離業開始 ${S.time}</h2><input class="w" id="memo" placeholder="離業のメモ（必須）" maxlength="200"><p class="bad" id="err" role="alert"></p><div class="row"><button class="grow" data-act="close">キャンセル</button><button class="pri grow" data-act="memook">開始する</button></div>`}[S.type]();
+ const body={day:daySheet,initial:initialSheet,adjust:adjustSheet,holiday:holidaySheet,erase:eraseSheet,alerts:alertSheet,log:logSheet,memo:()=>`<h2>離業開始 ${S.time}</h2><input class="w" id="memo" placeholder="離業のメモ（必須）" maxlength="200"><p class="bad" id="err" role="alert"></p><div class="row"><button class="grow" data-act="close">キャンセル</button><button class="pri grow" data-act="memook">開始する</button></div>`}[S.type]();
  $('#sheet').innerHTML=`<div class="ov" data-act="backdrop"><div class="sheet" role="dialog" aria-modal="true">${body}</div></div>`;$('#sheet .sheet').scrollTop=top;}
 function close(){S=null;$('#sheet').innerHTML='';}
 async function tryClose(){if(S?.dirty&&!await ask('変更を破棄しますか？','保存していない変更があります。','破棄する',1))return;close();}
@@ -404,26 +424,35 @@ async function erase(){const ks=eraseKeys();if(!ks.length)return;
  if(await ask('記録を削除しますか？',`${jy(S.from)}〜${jy(S.to)}の${ks.length}日分を削除します。過不足と年休の残りも計算し直します。`,'削除',1)&&commit(()=>{for(const k of ks)delete D.records[k];},`${ks.length}日分を削除しました`,true))close();}
 
 /* ---------- レポート ---------- */
-function report(){return `<h1 style="margin-bottom:12px">レポート</h1><div class="seg"><button data-act="rep" data-v="ot" aria-pressed="${rep==='ot'}">残業</button><button data-act="rep" data-v="leave" aria-pressed="${rep==='leave'}">年休</button></div>${rep==='ot'?repOt():repLeave()}`;}
-function chart(ms){
- const W=340,H=190,lim=D.settings.monthlyOvertimeLimit,vs=ms.map(m=>m.s.balance/60),hi=Math.max(10,...vs)*1.15,lo=Math.min(0,...vs)*1.25,T=16,B=H-22,y=v=>T+(hi-v)/(hi-lo)*(B-T),bw=W/12;
+function report(){return `<div class="seg"><button data-act="rep" data-v="ot" aria-pressed="${rep==='ot'}">残業</button><button data-act="rep" data-v="leave" aria-pressed="${rep==='leave'}">年休</button></div>${rep==='ot'?repOt():repLeave()}`;}
+function chart(ms,W,H){
+ const lim=D.settings.monthlyOvertimeLimit,vs=ms.map(m=>m.s.balance/60),hi=Math.max(10,...vs)*1.15,lo=Math.min(0,...vs)*1.25,T=16,B=H-22,y=v=>T+(hi-v)/(hi-lo)*(B-T),bw=W/12;
  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="月別の過不足">${lim<hi?`<line x1="0" x2="${W}" y1="${y(lim)}" y2="${y(lim)}" stroke="#f87171" stroke-dasharray="4 4"/><text x="0" y="${y(lim)-4}" style="fill:#f87171">上限${lim}h</text>`:''}
  ${ms.map((m,i)=>{const v=vs[i],x=i*bw+4,a=y(Math.max(0,v)),b=y(Math.min(0,v));return (m.s.hasData&&v?`<rect x="${x}" width="${bw-8}" y="${a}" height="${Math.max(2,b-a)}" rx="3" fill="var(--${v>0?'plus':'minus'})"/><text x="${x+(bw-8)/2}" y="${v>0?a-4:b+11}" text-anchor="middle" style="fill:var(--tx)">${C.round(v,1)}</text>`:'')+`<text x="${x+(bw-8)/2}" y="${H-4}" text-anchor="middle">${+m.ym.slice(5)}月</text>`;}).join('')}
  <line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="#64748b"/></svg>`;}
+const last12=()=>{const t=today();return Array.from({length:12},(_,i)=>{const k=C.addMonths(t.slice(0,7),i-11);return {ym:k,s:C.monthSummary(D,k,t)};});};
 function repOt(){
- const t=today(),cur=t.slice(0,7),ms=Array.from({length:12},(_,i)=>{const k=C.addMonths(cur,i-11);return {ym:k,s:C.monthSummary(D,k,t)};}),s=C.monthSummary(D,ym,t),f=v=>C.fmtH(v,false);
- return `<section class="card"><h2>月別の過不足（直近12ヶ月・時間）</h2>${chart(ms)}<div class="sub"><span class="plus">■</span> 残業　<span class="minus">■</span> 不足</div></section>
- <section class="card"><div class="row sp"><button data-act="ym" data-v="-1" aria-label="前月">‹</button><h2 style="margin:0">${+ym.slice(0,4)}年${+ym.slice(5)}月の内訳</h2><button data-act="ym" data-v="1" aria-label="翌月">›</button></div>
- <dl style="margin-top:12px"><dt>過不足</dt><dd class="${cls(s.balance)}"><b>${C.fmtH(s.balance)}</b></dd><dt>残業（月の超過分）</dt><dd>${f(s.overtime)}</dd><dt>深夜の勤務（22〜5時）</dt><dd>${f(s.night)}</dd><dt>休日出勤</dt><dd>${f(s.holidayWork)}</dd><dt>離業</dt><dd>${f(s.away)}</dd><dt>実労働</dt><dd>${f(s.worked)}</dd></dl><p class="sub" style="margin-bottom:0">深夜と休日出勤は実労働に含まれます。</p></section>
+ const s=C.monthSummary(D,ym,today()),f=v=>C.fmtH(v,false),T=(n,v,c='')=>`<div class="${c}"><small>${n}</small>${v}</div>`;
+ return `<section class="card grow1"><div class="row sp"><h2>月別の過不足（時間）</h2><span class="sub"><span class="plus">■</span> 残業　<span class="minus">■</span> 不足</span></div><div id="chart"></div></section>
+ <section class="card"><div class="row sp" style="margin-bottom:8px"><button data-act="ym" data-v="-1" aria-label="前月">‹</button><h2 style="margin:0">${+ym.slice(0,4)}年${+ym.slice(5)}月の内訳</h2><button data-act="ym" data-v="1" aria-label="翌月">›</button></div>
+ <div class="tiles">${T('過不足',C.fmtH(s.balance),cls(s.balance))}${T('残業（超過分）',f(s.overtime))}${T('実労働',f(s.worked))}${T('深夜（22〜5時）',f(s.night))}${T('休日出勤',f(s.holidayWork))}${T('離業',f(s.away))}</div><div class="sub" style="font-size:11px;margin-top:6px">深夜と休日出勤は実労働に含まれます。</div></section>
  <div class="row"><button class="grow" data-act="csvm">${+ym.slice(5)}月をCSV出力</button><button class="grow" data-act="csva">全期間をCSV出力</button></div>`;}
+/* 履歴（新しい順） */
+const leaveLog=()=>[...C.computeLeave(D,today()).events.map(e=>({...e,k:'年休'})),...D.adjustmentLogs.map(l=>({date:l.date,hours:l.deltaHours,k:l.target==='leave'?'年休':'過不足',label:l.kind==='initial'?l.memo:`調整${l.bucket!==undefined?`（${C.BUCKETS[l.bucket]}）`:''}：${l.memo}`,init:l.kind==='initial'}))].sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0);
+const logHours=e=>`<b class="${e.init?'':cls(e.hours)}">${e.init?'':e.hours>0?'+':''}${C.round(e.hours)}h</b>`;
+const logSheet=()=>`<div class="row sp"><h2 style="margin:0">増減・調整の履歴</h2><button class="ghost" data-act="close">閉じる</button></div>${leaveLog().map(e=>`<div class="log row sp"><span class="grow"><span class="sub">${jy(e.date)}・${e.k}</span><br>${esc(e.label)}</span>${logHours(e)}</div>`).join('')}`;
 function repLeave(){
- const t=today(),L=C.computeLeave(D,t),y=C.leaveYearStats(D,t),max=L.total||1,col=['#f59e0b','#38bdf8','#4ade80'],std=D.settings.standardWorkHours;
- const ev=[...L.events.map(e=>({...e,k:'年休'})),...D.adjustmentLogs.map(l=>({date:l.date,hours:l.deltaHours,k:l.target==='leave'?'年休':'過不足',label:l.kind==='initial'?l.memo:`調整${l.bucket!==undefined?`（${C.BUCKETS[l.bucket]}）`:''}：${l.memo}`,init:l.kind==='initial'}))].sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0);
- return `<section class="card"><h2>年休の残り</h2><div style="font-size:34px;font-weight:700" class="leave">${lv(L.total)}</div>${L.shortage?`<p class="bad">残高が${C.round(L.shortage)}時間足りません</p>`:''}<div class="bar">${L.buckets.map((b,i)=>b.hours?`<i style="width:${b.hours/max*100}%;background:${col[i]}"></i>`:'').join('')}</div>
- <dl>${L.buckets.map((b,i)=>`<dt><span style="color:${col[i]}">■</span> ${b.label}<br><small>${jy(b.expires)} 失効</small></dt><dd>${lv(b.hours)}</dd>`).join('')}${L.planned?`<dt>この先の予定</dt><dd>−${lv(L.planned)}</dd>`:''}</dl><p class="sub" style="margin-bottom:0">古い年度の分から消化します。</p></section>
- <section class="card"><h2>年5日の取得義務</h2><div class="row sp"><b>${y.dutyDays}日 / 5日</b><span class="${y.dutyDays>=5?'leave':'plus'}">${y.dutyDays>=5?'達成':`あと${C.round(5-y.dutyDays)}日`}</span></div><div class="bar"><i style="width:${Math.min(100,y.dutyDays*20)}%;background:var(--leave)"></i></div><div class="sub">${jy(y.start)}〜${jy(C.addDays(y.next,-1))}・全休と半休が対象</div></section>
- <section class="card"><h2>時間休の残り枠</h2><b>${C.round(Math.max(0,y.hourlyMax-y.hourlyUsed))}時間</b> <span class="sub">/ 年${y.hourlyMax}時間（${y.hourlyUsed}時間使用）</span><div class="bar"><i style="width:${y.hourlyMax?Math.min(100,y.hourlyUsed/y.hourlyMax*100):0}%"></i></div></section>
- <section class="card"><div class="row sp"><h2 style="margin:0">増減・調整の履歴</h2><button class="ghost" data-act="adjust" data-v="leave">手動調整</button></div>${ev.length?ev.map(e=>`<div class="log row sp"><span class="grow"><span class="sub">${jy(e.date)}・${e.k}</span><br>${esc(e.label)}</span><b class="${e.init?'':cls(e.hours)}">${e.init?'':e.hours>0?'+':''}${C.round(e.hours)}h</b></div>`).join(''):'<p class="sub">まだ履歴はありません</p>'}</section>`;}
+ const t=today(),L=C.computeLeave(D,t),y=C.leaveYearStats(D,t),max=L.total||1,col=['#f59e0b','#38bdf8','#4ade80'],ev=leaveLog();
+ return `<section class="card tight"><div class="row sp"><h2 style="margin:0">年休の残り</h2><div style="font-size:26px;font-weight:700;line-height:1.2" class="leave">${lv(L.total)}</div></div>${L.shortage?`<div class="bad">残高が${C.round(L.shortage)}時間足りません</div>`:''}<div class="bar">${L.buckets.map((b,i)=>b.hours?`<i style="width:${b.hours/max*100}%;background:${col[i]}"></i>`:'').join('')}</div>
+ <dl>${L.buckets.map((b,i)=>`<dt><span style="color:${col[i]}">■</span> ${b.label} <small>${jy(b.expires)}失効</small></dt><dd>${lv(b.hours)}</dd>`).join('')}${L.planned?`<dt>この先の予定</dt><dd>−${lv(L.planned)}</dd>`:''}</dl></section>
+ <section class="card"><div class="row sp"><h2 style="margin:0">年5日の取得義務</h2><span><b>${y.dutyDays}日</b> / 5日　<span class="${y.dutyDays>=5?'leave':'plus'}">${y.dutyDays>=5?'達成':`あと${C.round(5-y.dutyDays)}日`}</span></span></div><div class="bar"><i style="width:${Math.min(100,y.dutyDays*20)}%;background:var(--leave)"></i></div><div class="sub" style="font-size:12px">${jy(y.start)}〜${jy(C.addDays(y.next,-1))}・全休と半休が対象</div></section>
+ <section class="card"><div class="row sp"><h2 style="margin:0">時間休の残り枠</h2><span><b>${C.round(Math.max(0,y.hourlyMax-y.hourlyUsed))}時間</b> <span class="sub">/ 年${y.hourlyMax}時間</span></span></div><div class="bar" style="margin-bottom:0"><i style="width:${y.hourlyMax?Math.min(100,y.hourlyUsed/y.hourlyMax*100):0}%"></i></div></section>
+ <section class="card hist"><div class="row sp"><h2 style="margin:0">履歴</h2><span><button class="ghost" data-act="adjust" data-v="leave">手動調整</button>${ev.length?`<button class="ghost" data-act="log">すべて見る（${ev.length}）</button>`:''}</span></div><div id="hist" style="flex:1;min-height:0">${ev.slice(0,20).map(e=>`<div class="log row sp"><span class="grow"><span class="sub">${jy(e.date)}</span> ${esc(e.label)}</span>${logHours(e)}</div>`).join('')||'<div class="sub">まだ履歴はありません</div>'}</div></section>`;}
+/* 実際の空き高さに合わせてグラフを描き、履歴は入る件数だけ残す */
+function fitReport(){
+ const c=$('#chart'),h=$('#hist');
+ if(c)c.innerHTML=chart(last12(),Math.max(280,c.clientWidth),Math.max(110,c.clientHeight));
+ if(h){const end=h.getBoundingClientRect().bottom+1;while(h.lastElementChild&&h.lastElementChild.getBoundingClientRect().bottom>end)h.lastElementChild.remove();}}
 
 /* ---------- 設定 ---------- */
 function set(){
@@ -446,7 +475,8 @@ async function importFile(f){let x;try{x=C.normalize(JSON.parse(await f.text()),
 
 /* ---------- 操作 ---------- */
 const ACT={
- tab:v=>{hideToast();tab=v;if(v!=='report')ym=today().slice(0,7);render();$('#main').scrollTop=0;},leave:()=>{tab='report';rep='leave';render();$('#main').scrollTop=0;},
+ alerts:()=>{S={type:'alerts'};drawSheet();},log:()=>{S={type:'log'};drawSheet();},
+ tab:v=>{hideToast();if(S)close();tab=v;if(v!=='report')ym=today().slice(0,7);render();$('#main').scrollTop=0;},leave:()=>{if(S)close();tab='report';rep='leave';render();$('#main').scrollTop=0;},
  in:()=>punch('in'),out:()=>punch('out'),awaystart:()=>punch('awaystart'),back:()=>punch('back'),
  ym:v=>{ym=v==='0'?today().slice(0,7):C.addMonths(ym,+v);render();},rep:v=>{rep=v;render();},day:openDay,close:tryClose,
  wd:v=>{S.wd=!!v;S.dirty=true;drawSheet();},
@@ -478,6 +508,7 @@ document.addEventListener('change',e=>{const t=e.target;
  const old=D.settings[k];D.settings[k]=v;if(!save()){D.settings[k]=old;render();return;}toast('保存しました');if(k==='coreTimeEnabled')render();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S&&!$('#dialog').innerHTML)tryClose();});
 const tick=()=>{if(tab==='home'&&!document.hidden&&!S)render();};
+addEventListener('resize',()=>{if(tab!=='set')render();});
 setInterval(tick,30000);document.addEventListener('visibilitychange',tick);
 addEventListener('storage',e=>{if(e.key===KEY){hideToast();load();if(!S)render();}});
 
