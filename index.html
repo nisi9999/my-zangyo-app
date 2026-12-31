@@ -571,10 +571,11 @@ function moveMonth(to,dx=0){
   c.animate([{transform:'none'},{transform:`translateX(${-dir*W-dx}px)`}],{...EASE,fill:'forwards'}).onfinish=()=>c.remove();}
  ym=to;render();
  for(const e of slides())e.animate([{transform:`translateX(${dir*W+dx}px)`},{transform:'none'}],EASE);}
-let sw=null;const canSwipe=()=>!S&&(tab==='cal'||tab==='report'&&rep==='ot');
+/* 反応するのはカレンダーの日付の枠と内訳の枠の中だけ */
+let sw=null;const canSwipe=t=>!S&&!!t.closest('.slide:not(.tiles)');
 const drag=dx=>{for(const e of slides())e.style.transform=dx?`translateX(${dx}px)`:'';};
 const back=dx=>{drag(0);if(dx&&!still())for(const e of slides())e.animate([{transform:`translateX(${dx}px)`},{transform:'none'}],EASE);};
-$('#main').addEventListener('touchstart',e=>{if(sw?.on)back(sw.dx);sw=e.touches.length===1&&canSwipe()?{x:e.touches[0].clientX,y:e.touches[0].clientY,dx:0,on:false}:null;},{passive:true});
+$('#main').addEventListener('touchstart',e=>{if(sw?.on)back(sw.dx);sw=e.touches.length===1&&canSwipe(e.target)?{x:e.touches[0].clientX,y:e.touches[0].clientY,dx:0,on:false}:null;},{passive:true});
 $('#main').addEventListener('touchmove',e=>{if(!sw)return;const dx=e.touches[0].clientX-sw.x,dy=e.touches[0].clientY-sw.y;
  if(!sw.on){if(Math.max(Math.abs(dx),Math.abs(dy))<10)return;if(Math.abs(dx)<Math.abs(dy)*1.5){sw=null;return;}sw.on=true;}
  sw.dx=dx;if(!still())drag(dx);},{passive:true});
