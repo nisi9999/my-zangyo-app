@@ -335,7 +335,8 @@ function dayCalc(d,date,nowMin){
  const aw=merge(r.awayList.filter(x=>x.start).map(x=>{let p=mins(x.start),q=mins(x.end);if(p<a&&end>DAY)p+=DAY;if(q===null)q=end;else if(q<p)q+=DAY;return [Math.max(p,a),Math.min(q,end)];}));
  z.away=overlap(aw,a,end);
  z.worked=Math.max(0,end-a-r.breakMinutes-z.away);
- for(const [p,q] of [[0,300],[1320,1740],[2760,3180]])z.night+=Math.max(0,Math.min(end,q)-Math.max(a,p))-overlap(aw,Math.max(a,p),Math.min(end,q));
+ /* 深夜（22:00〜翌6:00）に働いた分を数えます。数字は出勤日の0時からの分で、順に 当日0〜6時、当日22時〜翌6時、翌日22時〜翌々日6時 です。離業した分は除きます */
+ for(const [p,q] of [[0,360],[1320,1800],[2760,3240]])z.night+=Math.max(0,Math.min(end,q)-Math.max(a,p))-overlap(aw,Math.max(a,p),Math.min(end,q));
  z.night=Math.min(z.night,z.worked);
  if(!wd)z.holidayWork=z.worked;
  z.coreWarn=!z.separate&&s.coreTimeEnabled&&overlap(aw,mins(s.coreTimeStart),mins(s.coreTimeEnd))>0;
