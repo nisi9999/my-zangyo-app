@@ -209,7 +209,7 @@ function leaveYearStats(d,today){
   if(x<=today)duty+=r.category==='full_leave'?1:isHalf(r.category)?.5:0;}
  return {start,next,dutyDays:round(duty),hourlyUsed:round(hourly),hourlyPlanned:round(hourlyPlanned),hourlyMax:round(d.settings.hourlyLeaveMaxDays*d.settings.standardWorkHours)};}
 
-const fmtLeave=(h,std)=>{const n=Math.floor(h/std+1e-6);return `${n}日 ${round(Math.max(0,h-n*std))}時間`;};
+const fmtLeave=(h,std)=>`${round(h/std)}日`;
 const fmtH=(m,sign=true)=>{const h=round(m/60);return sign?(h>0?'+':h<0?'':'±')+h+'h':h+'h';};
 const fmtHM=m=>{const a=Math.round(Math.abs(m));return `${Math.floor(a/60)}時間${p2(a%60)}分`;};
 
@@ -300,7 +300,7 @@ function alerts(t){
  else if(Y.total>yl)add(`年間の残業が${s.yearlyOvertimeLimit}hを超えました（${f(Y.total)}・最大${s.yearlyOvertimeMax}h） ›`,'ot','',Y.total>=s.yearlyOvertimeMax*48);
  else if(Y.total>=yl*.8)add(`年間の残業が上限の80%を超えました（${f(Y.total)} / ${s.yearlyOvertimeLimit}h） ›`,'ot');
  if(D.initialValues.configured){const L=C.computeLeave(D,t),y=C.leaveYearStats(D,t),old=L.buckets[0];
-  if(L.shortage)add(`年休の残高が${C.round(L.shortage)}時間足りません。初期値か記録を確認してください ›`,'leave','',1);
+  if(L.shortage)add(`年休の残高が${lv(L.shortage)}足りません。初期値か記録を確認してください ›`,'leave','',1);
   if(y.dutyDays<5&&C.addDays(y.next,-90)<=t)add(`年休の年5日取得まであと${C.round(5-y.dutyDays)}日（期限 ${jy(C.addDays(y.next,-1))}） ›`,'leave');
   if(old.hours>0&&C.addDays(old.expires,-60)<=t)add(`前々年度分の年休 ${lv(old.hours)} が ${jy(old.expires)} に失効します ›`,'leave');}
  return a.sort((x,y)=>(y.hard||0)-(x.hard||0));}
@@ -414,7 +414,7 @@ async function tryClose(){if(S?.dirty&&!await ask('変更を破棄しますか�
 
 /* ---------- 初期値・調整・休日 ---------- */
 const dh=(k,h,n)=>`<label class="f">${n}（日）<input type="number" inputmode="decimal" min="0" step="0.5" id="${k}" value="${C.round(h/D.settings.standardWorkHours)}"></label>`;
-const sign=(id,v)=>`<select id="${id}S" aria-label="プラスかマイナスか"><option value="1">＋</option><option value="-1" ${v<0?'selected':''}>−</option></select><input type="number" inputmode="decimal" id="${id}" aria-label="時間" min="0" step="any" value="${v===''?'':Math.abs(v)}">h`;
+const sign=(id,v,u='h',step='any')=>`<select id="${id}S" aria-label="プラスかマイナスか"><option value="1">＋</option><option value="-1" ${v<0?'selected':''}>−</option></select><input type="number" inputmode="decimal" id="${id}" aria-label="時間" min="0" step="${step}" value="${v===''?'':Math.abs(v)}">${u}`;
 const val=id=>{const e=$('#'+id);return e.value===''?0:Number(e.value);};
 function initialSheet(){const v=D.initialValues;return `<div class="row sp"><h2 style="margin:0">初期値の引き継ぎ</h2><button class="ghost" data-act="close">閉じる</button></div>
  <p class="sub">基準日の朝の時点の値を入力してください。基準日より前の実績は、この値に含まれるものとして計算します。</p>
@@ -439,11 +439,12 @@ function adjustSheet(){const a=S.target==='leave';return `<div class="row sp"><h
  <div class="seg" style="background:var(--bg);margin-top:10px"><button data-act="adjt" data-v="overtime" aria-pressed="${!a}">通常日の過不足</button><button data-act="adjt" data-v="leave" aria-pressed="${a}">年休</button></div>
  <label class="f">方法<select id="amode"><option value="add">加減算</option><option value="set">この値に上書き</option></select></label>
  ${a?`<label class="f">対象<select id="abucket">${C.computeLeave(D,today()).buckets.map(b=>`<option value="${b.bucket}" ${b.bucket===0?'selected':''}>${b.label}（${lv(b.hours)}）</option>`).join('')}</select></label>`:`<p class="sub">現在 ${C.fmtH(C.monthSummary(D,today().slice(0,7),today()).balance)}</p>`}
- <div class="row sp" style="min-height:52px"><span>時間</span><span class="row" style="gap:4px">${sign('ah','')}</span></div>
+ <div class="row sp" style="min-height:52px"><span>${a?'日数（0.5日単位）':'時間'}</span><span class="row" style="gap:4px">${a?sign('ah','','日','0.5'):sign('ah','')}</span></div>
  <input class="w" id="amemo" placeholder="理由（必須）" maxlength="200"><p class="bad" id="err" role="alert"></p><button class="pri w" data-act="saveadjust">調整する</button>`;}
 function saveAdjust(){
- const t=today(),a=S.target==='leave',v=val('ah')*Number($('#ahS').value),set=$('#amode').value==='set',memo=$('#amemo').value.trim(),err=m=>$('#err').textContent=m;
- if($('#ah').value===''||!Number.isFinite(v)||val('ah')<0||Math.abs(v)>9999)return err('時間を入力してください');
+ const t=today(),a=S.target==='leave',v=val('ah')*Number($('#ahS').value)*(a?D.settings.standardWorkHours:1),set=$('#amode').value==='set',memo=$('#amemo').value.trim(),err=m=>$('#err').textContent=m;
+ if($('#ah').value===''||!Number.isFinite(v)||val('ah')<0||Math.abs(v)>9999)return err(a?'日数を入力してください':'時間を入力してください');
+ if(a&&!Number.isInteger(val('ah')*2))return err('年休は0.5日単位で入力してください');
  if(!memo)return err('理由を入力してください');
  const b=a?Number($('#abucket').value):undefined,cur=a?C.computeLeave(D,t).buckets.find(x=>x.bucket===b).hours:C.monthSummary(D,t.slice(0,7),t).balance/60;
  if(a&&set&&v<0)return err('年休の残りは0以上で入力してください');
@@ -499,11 +500,11 @@ function repOt(){
  <div class="row"><button class="grow" data-act="csvm">${+ym.slice(5)}月をCSV出力</button><button class="grow" data-act="csva">全期間をCSV出力</button></div>`;}
 /* 履歴（新しい順） */
 const leaveLog=()=>[...C.computeLeave(D,today()).events.map(e=>({...e,k:'年休'})),...D.adjustmentLogs.map(l=>({date:l.date,hours:l.deltaHours,k:l.target==='leave'?'年休':'過不足',label:l.kind==='initial'?l.memo:`調整${l.bucket!==undefined?`（${C.BUCKETS[l.bucket]}）`:''}：${l.memo}`,init:l.kind==='initial'}))].sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0);
-const logHours=e=>`<b class="${e.init?'':cls(e.hours)}">${e.init?'':e.hours>0?'+':''}${C.round(e.hours)}h</b>`;
+const logHours=e=>`<b class="${e.init?'':cls(e.hours)}">${e.init?'':e.hours>0?'+':''}${e.k==='年休'?lv(e.hours):C.round(e.hours)+'h'}</b>`;
 const logSheet=()=>`<div class="row sp"><h2 style="margin:0">増減・調整の履歴</h2><button class="ghost" data-act="close">閉じる</button></div>${leaveLog().map(e=>`<div class="log row sp"><span class="grow"><span class="sub">${jy(e.date)}・${e.k}</span><br>${esc(e.label)}</span>${logHours(e)}</div>`).join('')}`;
 function repLeave(){
  const t=today(),L=C.computeLeave(D,t),y=C.leaveYearStats(D,t),max=L.total||1,col=['#f59e0b','#38bdf8','#4ade80'],ev=leaveLog();
- return `<section class="card tight"><div class="row sp"><h2 style="margin:0">年休の残り</h2><div style="font-size:26px;font-weight:700;line-height:1.2" class="leave">${lv(L.total)}</div></div>${L.shortage?`<div class="bad">残高が${C.round(L.shortage)}時間足りません</div>`:''}<div class="bar">${L.buckets.map((b,i)=>b.hours?`<i style="width:${b.hours/max*100}%;background:${col[i]}"></i>`:'').join('')}</div>
+ return `<section class="card tight"><div class="row sp"><h2 style="margin:0">年休の残り</h2><div style="font-size:26px;font-weight:700;line-height:1.2" class="leave">${lv(L.total)}</div></div>${L.shortage?`<div class="bad">残高が${lv(L.shortage)}足りません</div>`:''}<div class="bar">${L.buckets.map((b,i)=>b.hours?`<i style="width:${b.hours/max*100}%;background:${col[i]}"></i>`:'').join('')}</div>
  <dl>${L.buckets.map((b,i)=>`<dt><span style="color:${col[i]}">■</span> ${b.label} <small>${jy(b.expires)}失効</small></dt><dd>${lv(b.hours)}</dd>`).join('')}${L.planned?`<dt>この先の予定</dt><dd>−${lv(L.planned)}</dd>`:''}</dl></section>
  <section class="card"><div class="row sp"><h2 style="margin:0">年5日の取得義務</h2><span><b>${y.dutyDays}日</b> / 5日　<span class="${y.dutyDays>=5?'leave':'plus'}">${y.dutyDays>=5?'達成':`あと${C.round(5-y.dutyDays)}日`}</span></span></div><div class="bar"><i style="width:${Math.min(100,y.dutyDays*20)}%;background:var(--leave)"></i></div><div class="sub" style="font-size:12px">${jy(y.start)}〜${jy(C.addDays(y.next,-1))}・全休・午前・午後が対象</div></section>
  <section class="card hist"><div class="row sp"><h2 style="margin:0">履歴</h2><span><button class="ghost" data-act="adjust" data-v="leave">手動調整</button>${ev.length?`<button class="ghost" data-act="log">すべて見る（${ev.length}）</button>`:''}</span></div><div id="hist" style="flex:1;min-height:0">${ev.slice(0,20).map(e=>`<div class="log row sp"><span class="grow"><span class="sub">${jy(e.date)}</span> ${esc(e.label)}</span>${logHours(e)}</div>`).join('')||'<div class="sub">まだ履歴はありません</div>'}</div></section>`;}
