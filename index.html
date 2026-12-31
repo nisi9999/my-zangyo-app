@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>MyZangyo</title>
+<title>Clockout</title>
 <!-- この2つの値は、下の「外観モード」のスクリプトがライト・ダークに合わせて書き換えます -->
 <meta name="theme-color" content="#f2f2f7">
 <meta name="color-scheme" content="light dark">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="MyZangyo">
+<meta name="apple-mobile-web-app-title" content="Clockout">
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.json">
 <!-- ホーム画面用のアイコン。?v= は、画像を差し替えたときに古い画像が使われないようにする番号です -->
@@ -411,7 +411,7 @@ const fmtHM=m=>{const a=Math.round(Math.abs(m));return `${Math.floor(a/60)}時�
 /* 読み込みデータを検証して既定の形に整える。不正なら例外 */
 function normalize(x,today){
  const obj=o=>o&&typeof o==='object'&&!Array.isArray(o),die=m=>{throw new Error(m);};
- if(!obj(x)||!obj(x.settings)||!obj(x.records))die('MyZangyoのバックアップファイルではありません');
+ if(!obj(x)||!obj(x.settings)||!obj(x.records))die('Clockoutのバックアップファイルではありません');
  const o=defaults(today),num=(v,min,max,n)=>{const k=Number(v);if(v===null||v===''||!Number.isFinite(k)||k<min||k>max)die(`${n}の値が正しくありません`);return k;};
  const lim={standardWorkHours:[1,24],defaultBreakMinutes:[0,600],monthlyOvertimeLimit:[1,744],monthlyOvertimeMax:[1,744],overtimeExceedMax:[0,12],yearlyOvertimeLimit:[1,8784],yearlyOvertimeMax:[1,8784],overtimeYearStartMonth:[1,12],annualLeaveGrantDays:[0,60],hourlyLeaveMaxDays:[0,60]};
  for(const k in o.settings){const v=x.settings[k];if(v===undefined)continue;
@@ -450,6 +450,7 @@ return {CATS,BUCKETS,WD,ymd,addDays,addMonths,weekday,datesOf,mins,isDate,round,
 <script id="app">
 (()=>{
 'use strict';
+/* 保存場所の名前（KEY）は旧アプリ名のままです。変えると、これまでの記録を読めなくなります */
 const C=Core,KEY='myzangyo.v1',$=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6),clone=x=>JSON.parse(JSON.stringify(x));
@@ -775,7 +776,7 @@ async function download(name,text,type){
  const file=new File([text],name,{type});
  if(navigator.maxTouchPoints>0&&navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return;}catch(e){if(e.name==='AbortError')return;}}
  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);}
-const csv=(a,b,n)=>download(`myzangyo-${n}.csv`,'\ufeff'+C.toCSV(D,a,b),'text/csv');
+const csv=(a,b,n)=>download(`clockout-${n}.csv`,'\ufeff'+C.toCSV(D,a,b),'text/csv');
 async function importFile(f){let x;try{x=C.normalize(JSON.parse(await f.text()),today());}catch(e){await ask('読み込めませんでした',e instanceof SyntaxError?'JSONファイルとして読み取れません。':e.message,'OK');return;}
  if(await ask('バックアップを読み込みますか？',`現在のデータは、ファイルの内容（記録${Object.keys(x.records).length}日分）に置き換わります。`,'置き換える',1)){loadError=false;commit(()=>{D=x;},'読み込みました',true);}}
 
@@ -799,7 +800,7 @@ const ACT={
  memook:()=>{const m=$('#memo').value.trim();if(!m)return $('#err').textContent='メモを入力してください';const {date,time}=S;close();commit(()=>D.records[date].awayList.push({id:uid(),start:time,end:'',memo:m}),`離業開始 ${time}`,true);},
  initial:()=>{S={type:'initial'};drawSheet();},saveinitial:saveInitial,adjust:v=>{S={type:'adjust',target:v};drawSheet();},adjt:v=>{S.target=v;drawSheet();},saveadjust:saveAdjust,holiday:()=>{S={type:'holiday'};drawSheet();},saveholiday:saveHoliday,
  weekly:v=>commit(()=>{const w=D.settings.weeklyHolidays,i=w.indexOf(+v);i<0?w.push(+v):w.splice(i,1);}),
- csvm:()=>csv(ym+'-01',ym+'-31',ym),csva:()=>csv('0000','9999','all'),export:()=>download(`myzangyo-backup-${today()}.json`,JSON.stringify(D,null,2),'application/json'),import:()=>$('#file').click(),
+ csvm:()=>csv(ym+'-01',ym+'-31',ym),csva:()=>csv('0000','9999','all'),export:()=>download(`clockout-backup-${today()}.json`,JSON.stringify(D,null,2),'application/json'),import:()=>$('#file').click(),
  erasesheet:()=>{S={type:'erase'};eraseRange('0');},erange:eraseRange,erase,
  reset:async()=>{if(await ask('データを初期化しますか？','すべての記録と設定を削除します（外観の設定は残ります）。先にバックアップを保存することをおすすめします。','初期化する',1))commit(()=>{D=C.defaults(today());},'初期化しました',true);}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;if(b.dataset.act==='backdrop'){if(e.target===b)tryClose();return;}ACT[b.dataset.act](b.dataset.v);});
