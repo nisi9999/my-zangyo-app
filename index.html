@@ -296,15 +296,17 @@ const addMonths=(ym,n)=>{const d=parse(ym+'-01');d.setMonth(d.getMonth()+n);retu
 const weekday=s=>parse(s).getDay();
 const datesOf=ym=>{const [y,m]=ym.split('-').map(Number);return Array.from({length:new Date(y,m,0).getDate()},(_,i)=>`${ym}-${p2(i+1)}`);};
 const mins=t=>t?Number(t.slice(0,2))*60+Number(t.slice(3,5)):null;
+const hm=m=>`${p2(Math.floor(m/60))}:${p2(m%60)}`;
 const isTime=t=>typeof t==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t);
 const isDate=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&ymd(parse(s))===s;
 const round=(n,d=2)=>{const k=10**d;return (Math.round(n*k)/k)||0;};
 
 function defaults(today){return {version:1,
- settings:{standardWorkHours:8,defaultStartTime:'09:00',defaultEndTime:'18:00',defaultBreakMinutes:60,coreTimeEnabled:true,coreTimeStart:'11:00',coreTimeEnd:'15:00',monthlyOvertimeLimit:45,monthlyOvertimeMax:80,overtimeExceedMax:6,yearlyOvertimeLimit:360,yearlyOvertimeMax:540,overtimeYearStartMonth:4,annualLeaveGrantMonthDay:'04-01',annualLeaveGrantDays:20,hourlyLeaveMaxDays:5,requireAwayMemo:false,weeklyHolidays:[0,6]},
+ settings:{standardWorkHours:8,defaultStartTime:'09:00',defaultEndTime:'18:00',breakEnabled:true,breakStart:'12:00',breakEnd:'13:00',coreTimeEnabled:true,coreTimeStart:'11:00',coreTimeEnd:'15:00',monthlyOvertimeLimit:45,monthlyOvertimeMax:80,overtimeExceedMax:6,yearlyOvertimeLimit:360,yearlyOvertimeMax:540,overtimeYearStartMonth:4,annualLeaveGrantMonthDay:'04-01',annualLeaveGrantDays:20,hourlyLeaveMaxDays:5,requireAwayMemo:false,weeklyHolidays:[0,6]},
  initialValues:{configured:false,baseDate:today,previousOvertimeHours:0,yearOvertimeHours:0,yearExceedCount:0,twoYearsAgoLeaveHours:0,carriedOverLeaveHours:0,currentYearLeaveHours:0,usedObligatoryDaysThisYear:0,usedHourlyLeaveHoursThisYear:0},
  dayTypes:{},records:{},adjustmentLogs:[]};}
-const newRecord=(date,s)=>({date,category:'normal',hourlyLeaveHours:0,clockIn:'',clockOut:'',breakMinutes:s.defaultBreakMinutes,awayList:[],note:''});
+/* 1日分の空の記録。休憩は、設定の時間帯をその日の記録に写します（あとで設定を変えても、過去の日の計算は変わりません）。空欄は休憩なしです */
+const newRecord=(date,s)=>({date,category:'normal',hourlyLeaveHours:0,clockIn:'',clockOut:'',breakStart:s.breakEnabled?s.breakStart:'',breakEnd:s.breakEnabled?s.breakEnd:'',awayList:[],note:''});
 const isHalf=c=>c==='am_half'||c==='pm_half';
 const isLeave=c=>c==='full_leave'||c==='hourly_leave'||isHalf(c);
 const isOffCat=c=>c==='full_leave'||c==='absence'||c==='special';
@@ -321,7 +323,7 @@ const overlap=(list,s,e)=>list.reduce((t,x)=>t+Math.max(0,Math.min(x[1],e)-Math.
 /* nowMin: 勤務日0時からの経過分（勤務中の表示用） */
 function dayCalc(d,date,nowMin){
  const r=d.records[date],s=d.settings,std=s.standardWorkHours*60,wd=isWorkday(d,date);
- const z={status:'none',worked:0,away:0,night:0,holidayWork:0,credit:0,leaveHours:0,balance:0,coreWarn:false,separate:!wd||r?.category==='swap_work'};
+ const z={status:'none',worked:0,away:0,rest:0,night:0,holidayWork:0,credit:0,leaveHours:0,balance:0,coreWarn:false,separate:!wd||r?.category==='swap_work'};
  if(!r)return z;
  const lv=!wd?0:r.category==='full_leave'?s.standardWorkHours:isHalf(r.category)?s.standardWorkHours/2:r.category==='hourly_leave'?r.hourlyLeaveHours:0;
  z.leaveHours=lv;z.credit=lv*60+(wd&&r.category==='special'?std:0);
@@ -333,10 +335,13 @@ function dayCalc(d,date,nowMin){
  const end=b===null?Math.max(a,nowMin??a):b;
  const aw=merge(r.awayList.filter(x=>x.start).map(x=>{let p=mins(x.start),q=mins(x.end);if(p<a&&end>DAY)p+=DAY;if(q===null)q=end;else if(q<p)q+=DAY;return [Math.max(p,a),Math.min(q,end)];}));
  z.away=overlap(aw,a,end);
- z.worked=Math.max(0,end-a-r.breakMinutes-z.away);
- /* 深夜（22:00〜翌6:00）に働いた分を数えます。数字は出勤日の0時からの分で、順に 当日0〜6時、当日22時〜翌6時、翌日22時〜翌々日6時 です。離業した分は除きます */
- for(const [p,q] of [[0,360],[1320,1800],[2760,3240]])z.night+=Math.max(0,Math.min(end,q)-Math.max(a,p))-overlap(aw,Math.max(a,p),Math.min(end,q));
- z.night=Math.min(z.night,z.worked);
+ /* 休憩は、勤務時間と重なった分だけ引きます。日をまたぐ勤務では、翌日の同じ時間帯も調べます。
+    離業と重なった分は離業として数え、二重には引きません（off は離業と休憩を合わせた、働いていない時間帯） */
+ const bs=mins(r.breakStart),be=mins(r.breakEnd);
+ const off=merge([...aw,...(bs===null||be===null?[]:[0,DAY].map(k=>[Math.max(bs+k,a),Math.min(be+k,end)]))]),out=overlap(off,a,end);
+ z.rest=out-z.away;z.worked=end-a-out;
+ /* 深夜（22:00〜翌6:00）に働いた分を数えます。数字は出勤日の0時からの分で、順に 当日0〜6時、当日22時〜翌6時、翌日22時〜翌々日6時 です。離業と休憩の分は除きます */
+ for(const [p,q] of [[0,360],[1320,1800],[2760,3240]])z.night+=Math.max(0,Math.min(end,q)-Math.max(a,p))-overlap(off,Math.max(a,p),Math.min(end,q));
  if(!wd)z.holidayWork=z.worked;
  z.coreWarn=!z.separate&&s.coreTimeEnabled&&overlap(aw,mins(s.coreTimeStart),mins(s.coreTimeEnd))>0;
  z.balance=z.worked+z.credit-(wd?std:0);
@@ -415,13 +420,17 @@ function normalize(x,today){
  const obj=o=>o&&typeof o==='object'&&!Array.isArray(o),die=m=>{throw new Error(m);};
  if(!obj(x)||!obj(x.settings)||!obj(x.records))die('Clockoutのバックアップファイルではありません');
  const o=defaults(today),num=(v,min,max,n)=>{const k=Number(v);if(v===null||v===''||!Number.isFinite(k)||k<min||k>max)die(`${n}の値が正しくありません`);return k;};
- const lim={standardWorkHours:[1,24],defaultBreakMinutes:[0,600],monthlyOvertimeLimit:[1,744],monthlyOvertimeMax:[1,744],overtimeExceedMax:[0,12],yearlyOvertimeLimit:[1,8784],yearlyOvertimeMax:[1,8784],overtimeYearStartMonth:[1,12],annualLeaveGrantDays:[0,60],hourlyLeaveMaxDays:[0,60]};
+ const lim={standardWorkHours:[1,24],monthlyOvertimeLimit:[1,744],monthlyOvertimeMax:[1,744],overtimeExceedMax:[0,12],yearlyOvertimeLimit:[1,8784],yearlyOvertimeMax:[1,8784],overtimeYearStartMonth:[1,12],annualLeaveGrantDays:[0,60],hourlyLeaveMaxDays:[0,60]};
  for(const k in o.settings){const v=x.settings[k];if(v===undefined)continue;
   if(lim[k])o.settings[k]=num(v,...lim[k],k);
   else if(typeof o.settings[k]==='boolean')o.settings[k]=!!v;
   else if(k==='weeklyHolidays')o.settings[k]=Array.isArray(v)?v.filter(n=>Number.isInteger(n)&&n>=0&&n<7):die(k);
   else if(k==='annualLeaveGrantMonthDay')o.settings[k]=isDate('2023-'+v)?v:die('付与日が正しくありません');
   else o.settings[k]=isTime(v)?v:die(`${k}の時刻が正しくありません`);}
+ /* 休憩を「分」で持っていた頃のデータは、時間帯に直します（例: 60分 → 12:00〜13:00、0分 → 休憩なし） */
+ const oldDef=num(x.settings.defaultBreakMinutes??60,0,600,'休憩'),span=m=>[o.settings.breakStart,hm(Math.min(mins(o.settings.breakStart)+Math.round(m),DAY-1))];
+ if(x.settings.breakStart===undefined&&x.settings.defaultBreakMinutes!==undefined){if(oldDef)o.settings.breakEnd=span(oldDef)[1];else o.settings.breakEnabled=false;}
+ if(o.settings.breakStart>=o.settings.breakEnd)die('休憩の終了は開始より後にしてください');
  const st=o.settings;st.overtimeExceedMax=Math.round(st.overtimeExceedMax);st.overtimeYearStartMonth=Math.round(st.overtimeYearStartMonth);st.monthlyOvertimeMax=Math.max(st.monthlyOvertimeMax,st.monthlyOvertimeLimit);st.yearlyOvertimeMax=Math.max(st.yearlyOvertimeMax,st.yearlyOvertimeLimit);
  const iv=obj(x.initialValues)?x.initialValues:{};
  for(const k in o.initialValues){if(iv[k]===undefined)continue;
@@ -431,7 +440,9 @@ function normalize(x,today){
   if(!isDate(k)||!obj(r))die(`記録の日付が正しくありません: ${k}`);
   const t=v=>v?(isTime(v)?v:die(`${k} の時刻が正しくありません`)):'',n=newRecord(k,o.settings);
   if(r.category!==undefined)n.category=Object.hasOwn(CATS,r.category)?r.category:die(`${k} の勤務区分が正しくありません`);
-  n.hourlyLeaveHours=num(r.hourlyLeaveHours??0,0,24,k);n.clockIn=t(r.clockIn);n.clockOut=t(r.clockOut);n.breakMinutes=num(r.breakMinutes??n.breakMinutes,0,1440,k);
+  n.hourlyLeaveHours=num(r.hourlyLeaveHours??0,0,24,k);n.clockIn=t(r.clockIn);n.clockOut=t(r.clockOut);
+  if(r.breakStart!==undefined||r.breakEnd!==undefined){n.breakStart=t(r.breakStart);n.breakEnd=t(r.breakEnd);if(!n.breakStart!==!n.breakEnd||n.breakStart&&n.breakStart>=n.breakEnd)die(`${k} の休憩時刻が正しくありません`);}
+  else if(r.breakMinutes!==undefined){const m=num(r.breakMinutes,0,1440,k);[n.breakStart,n.breakEnd]=!m?['','']:m===oldDef?[o.settings.breakStart,o.settings.breakEnd]:span(m);}
   n.awayList=(Array.isArray(r.awayList)?r.awayList:[]).filter(obj).map((a,i)=>({id:String(a.id??i),start:t(a.start),end:t(a.end),memo:String(a.memo??'')}));n.note=String(r.note??'');if(n.category==='swap_work')n.swapOff=isDate(r.swapOff)?r.swapOff:'';o.records[k]=n;}
  for(const l of Array.isArray(x.adjustmentLogs)?x.adjustmentLogs:[]){if(!obj(l)||!isDate(l.date))die('調整履歴が正しくありません');
   const n={id:String(l.id),date:l.date,target:l.target==='leave'?'leave':'overtime',deltaHours:num(l.deltaHours,-9999,9999,'調整履歴'),memo:String(l.memo??'')};
@@ -442,11 +453,11 @@ function toCSV(d,from,to){
  const q=v=>/[",\r\n]/.test(v)?`"${String(v).replace(/"/g,'""')}"`:v,h=m=>round(m/60);
  const rows=[['日付','曜日','稼働区分','勤務区分','出勤','退勤','休憩(分)','離業(時間)','実労働(時間)','過不足(時間)','深夜(時間)','休日出勤(時間)','メモ','離業明細']];
  const offs=Object.values(d.records).filter(r=>r.category==='swap_work'&&r.swapOff).map(r=>r.swapOff);
- for(const k of [...new Set([...Object.keys(d.records),...offs])].filter(k=>k>=from&&k<=to).sort()){const r=d.records[k]||{...newRecord(k,d.settings),breakMinutes:0},c=dayCalc(d,k),off=isOffCat(r.category),src=swapSource(d,k);
+ for(const k of [...new Set([...Object.keys(d.records),...offs])].filter(k=>k>=from&&k<=to).sort()){const r=d.records[k]||newRecord(k,d.settings),c=dayCalc(d,k),off=isOffCat(r.category),src=swapSource(d,k);
   const name=src?`振休（振出 ${src}）${r.clockIn?'・休出':''}`:r.category==='swap_work'?`振出（振休 ${r.swapOff||'未設定'}）`:r.category==='normal'&&c.separate&&r.clockIn?CATS.holiday_work:CATS[r.category];
-  rows.push([k,WD[weekday(k)],isWorkday(d,k)?'稼働日':'休日',name+(r.category==='hourly_leave'?`${r.hourlyLeaveHours}h`:''),r.clockIn,r.clockOut,off?0:r.breakMinutes,h(c.away),h(c.worked),c.status==='done'?h(c.balance):'',h(c.night),h(c.holidayWork),r.note,r.awayList.map(a=>`${a.start}-${a.end}${a.memo?' '+a.memo:''}`).join(' / ')]);}
+  rows.push([k,WD[weekday(k)],isWorkday(d,k)?'稼働日':'休日',name+(r.category==='hourly_leave'?`${r.hourlyLeaveHours}h`:''),r.clockIn,r.clockOut,c.rest,h(c.away),h(c.worked),c.status==='done'?h(c.balance):'',h(c.night),h(c.holidayWork),r.note,r.awayList.map(a=>`${a.start}-${a.end}${a.memo?' '+a.memo:''}`).join(' / ')]);}
  return rows.map(r=>r.map(q).join(',')).join('\r\n');}
-return {CATS,BUCKETS,WD,ymd,addDays,addMonths,weekday,datesOf,mins,isDate,round,defaults,newRecord,isHalf,isOffCat,baseWorkday,swapSource,isWorkday,dayCalc,activeDate,monthSummary,yearOvertime,leaveYearStart,computeLeave,leaveYearStats,fmtLeave,fmtH,fmtHM,normalize,toCSV};
+return {CATS,BUCKETS,WD,ymd,addDays,addMonths,weekday,datesOf,mins,hm,isDate,round,defaults,newRecord,isHalf,isOffCat,baseWorkday,swapSource,isWorkday,dayCalc,activeDate,monthSummary,yearOvertime,leaveYearStart,computeLeave,leaveYearStats,fmtLeave,fmtH,fmtHM,normalize,toCSV};
 })();
 </script>
 <script id="app">
@@ -547,7 +558,7 @@ function home(){
  <div class="bar" role="img" aria-label="今月の勤務時間の進み具合 ${Math.round(pct)}%"><i style="width:${pct}%"></i></div>
  <div class="sub" style="text-align:right">${rest>0?`残り${C.fmtH(rest,false)}・${m.remainDays}日`:'目標達成'}</div></div></section>
  ${btn}
- <section><h2 class="gh">${k===t?'今日':md(k)+'から勤務中'}</h2><div class="card list"><div class="kv day" style="padding-right:0">${kv('出勤〜退勤',time)}${kv('休憩',r&&!off?r.breakMinutes+'分':'—')}${kv('離業',c.away?C.fmtHM(c.away):'—')}${kv('実労働',C.fmtHM(c.worked))}${kv('過不足',c.status==='done'?C.fmtH(c.balance):'—',c.status==='done'?cls(c.balance):'')}</div>
+ <section><h2 class="gh">${k===t?'今日':md(k)+'から勤務中'}</h2><div class="card list"><div class="kv day" style="padding-right:0">${kv('出勤〜退勤',time)}${kv('休憩',r&&!off?c.rest+'分':'—')}${kv('離業',c.away?C.fmtHM(c.away):'—')}${kv('実労働',C.fmtHM(c.worked))}${kv('過不足',c.status==='done'?C.fmtH(c.balance):'—',c.status==='done'?cls(c.balance):'')}</div>
  ${rowBtn('勤務時間を修正','day',k,'act')}</div>${c.coreWarn?'<p class="gf bad">離業がコアタイムと重なっています</p>':''}</section>`;}
 
 /* 打刻：出勤・退勤・離業開始・戻りの時刻を記録します */
@@ -612,8 +623,8 @@ function daySheet(){
   +(r.category==='swap_work'?`<div class="f">振出<span style="color:var(--sub)">${md(S.date)}</span></div><label class="f">振休<input type="date" data-r="swapOff" value="${r.swapOff||''}"></label>`:'')
   +(r.category==='hourly_leave'?`<label class="f">時間休<select data-r="hourlyLeaveHours">${[1,2,3,4,5,6,7].map(h=>`<option ${h===r.hourlyLeaveHours?'selected':''} value="${h}">${h}時間</option>`).join('')}</select></label>`:'')))
  +(off?'':group('勤務時間',time('clockIn','出勤')+time('clockOut','退勤')
-   +`<label class="f">休憩（分）<input type="number" inputmode="numeric" min="0" max="600" data-r="breakMinutes" value="${r.breakMinutes}"></label>`
    +rowBtn(`標準の時刻（${D.settings.defaultStartTime}〜${D.settings.defaultEndTime}）を入れる`,'std','','act'))
+  +group('休憩',time('breakStart','休憩開始')+time('breakEnd','休憩終了'),'勤務時間と重なった分だけ引きます。空欄にすると休憩なしです。')
   +group('離業',r.awayList.map((a,i)=>`<div style="padding-top:8px;padding-bottom:4px"><div class="row" style="gap:6px"><input type="time" class="grow" aria-label="離業開始" data-a="${i}.start" value="${a.start}">〜<input type="time" class="grow" aria-label="戻り" data-a="${i}.end" value="${a.end}"><button class="txt bad" data-act="awaydel" data-v="${i}" aria-label="この離業を削除">削除</button></div><input class="w" placeholder="メモ${D.settings.requireAwayMemo?'（必須）':''}" aria-label="離業メモ" maxlength="200" data-a="${i}.memo" value="${esc(a.memo)}"></div>`).join('')+rowBtn('離業を追加','awayadd','','act')))
  +group('',`<textarea rows="2" placeholder="メモ" aria-label="メモ" maxlength="1000" data-r="note">${esc(r.note)}</textarea>`)
  +`<div class="group" id="info">${dayInfo()}</div>`
@@ -625,7 +636,8 @@ function saveDay(){
  if(r.category==='swap_work'){const e=swapError();if(e)return bad(e);}else delete r.swapOff;
  if(!S.wd&&r.category==='normal'&&r.clockIn)r.category='holiday_work';
  if(r.clockOut&&!r.clockIn)return bad('出勤時刻を入力してください');
- if(!Number.isFinite(r.breakMinutes)||r.breakMinutes<0||r.breakMinutes>1440)return bad('休憩は0分以上で入力してください');
+ if(!r.breakStart!==!r.breakEnd)return bad('休憩は、開始と終了の両方を入力するか、両方を空欄にしてください');
+ if(r.breakStart&&r.breakStart>=r.breakEnd)return bad('休憩の終了は開始より後にしてください');
  r.awayList=r.awayList.filter(a=>a.start||a.end||a.memo);
  if(r.awayList.length&&!r.clockIn)return bad('離業を記録するには出勤時刻が必要です');
  if(r.awayList.some(a=>!a.start))return bad('離業の開始時刻を入力してください');
@@ -766,7 +778,8 @@ function set(){
  +group('勤務（フレックスタイム）',n('standardWorkHours','1日の標準労働時間（h）',1,24,.25)+tm('defaultStartTime','標準の始業（入力補助）')+tm('defaultEndTime','標準の終業（入力補助）')+ck('coreTimeEnabled','コアタイム')+(s.coreTimeEnabled?tm('coreTimeStart','コアタイム開始')+tm('coreTimeEnd','コアタイム終了'):''))
  +group('残業の上限',n('monthlyOvertimeLimit','月の上限（h）',1,744)+n('monthlyOvertimeMax','上限超え時の月の最大（h）',1,744)+n('overtimeExceedMax','上限超えの回数（年）',0,12)+n('yearlyOvertimeLimit','年間の上限（h）',1,8784)+n('yearlyOvertimeMax','上限超え時の年間の最大（h）',1,8784)+n('overtimeYearStartMonth','年間の集計を始める月',1,12))
  +group('毎週の休日',`<div class="chips">${[...C.WD].map((w,i)=>`<button data-act="weekly" data-v="${i}" aria-pressed="${s.weeklyHolidays.includes(i)}">${w}</button>`).join('')}</div>`+rowBtn('休日をまとめて設定','holiday'),'祝日は稼働日として扱います。')
- +group('休憩・離業',n('defaultBreakMinutes','標準の休憩（分）',0,600)+ck('requireAwayMemo','離業のメモを必須にする'))
+ +group('休憩',ck('breakEnabled','休憩時間')+(s.breakEnabled?tm('breakStart','休憩開始')+tm('breakEnd','休憩終了'):''),'勤務時間と重なった分だけ引きます。変更は、これから作る記録に使われます。')
+ +group('離業',ck('requireAwayMemo','離業のメモを必須にする'))
  +group('年休',`<div class="f"><span>毎年の付与日</span><span class="row" style="gap:6px"><select id="gm" aria-label="付与月">${op(12,gm)}</select>月<select id="gd" aria-label="付与日">${op(31,gd)}</select>日</span></div>`+n('annualLeaveGrantDays','毎年の付与日数',0,60,.5),'付与から3年間有効。付与日に自動で加算します。')
  +group('初期値と調整',rowBtn('初期値の引き継ぎ','initial')+rowBtn('手動調整','adjust','overtime'),`基準日 ${jy(D.initialValues.baseDate)}`)
  +group('データ',rowBtn('バックアップ保存','export','','act')+rowBtn('バックアップ読込','import','','act')+rowBtn('CSV一括出力','csva','','act'),'記録はこの端末だけに保存されます。機種変更や万一に備えて、定期的にバックアップしてください。')
@@ -792,8 +805,8 @@ const ACT={
  ot:()=>{if(S)close();tab='report';rep='ot';ym=today().slice(0,7);render();},
  in:()=>punch('in'),out:()=>punch('out'),awaystart:()=>punch('awaystart'),back:()=>punch('back'),
  ym:v=>moveMonth(v==='0'?today().slice(0,7):C.addMonths(ym,+v)),rep:v=>{rep=v;render();},day:openDay,close:tryClose,
- wd:v=>{const r=S.r;S.wd=!!v;if(S.wd&&isHol(r.category)||!S.wd&&!isHol(r.category)){if(C.isHalf(r.category)&&r.breakMinutes===0)r.breakMinutes=D.settings.defaultBreakMinutes;r.category=!S.wd&&r.clockIn?'holiday_work':'normal';}S.dirty=true;drawSheet();},
- cat:v=>{const r=S.r,was=C.isHalf(r.category),is=C.isHalf(v),b=D.settings.defaultBreakMinutes;if(is&&!was&&r.breakMinutes===b)r.breakMinutes=0;if(was&&!is&&r.breakMinutes===0)r.breakMinutes=b;r.category=v;if(v==='swap_work'&&!r.swapOff)r.swapOff=nextFree();if(v==='hourly_leave'&&!r.hourlyLeaveHours)r.hourlyLeaveHours=1;S.dirty=true;drawSheet();},
+ wd:v=>{const r=S.r;S.wd=!!v;if(S.wd&&isHol(r.category)||!S.wd&&!isHol(r.category)){r.category=!S.wd&&r.clockIn?'holiday_work':'normal';}S.dirty=true;drawSheet();},
+ cat:v=>{const r=S.r;r.category=v;if(v==='swap_work'&&!r.swapOff)r.swapOff=nextFree();if(v==='hourly_leave'&&!r.hourlyLeaveHours)r.hourlyLeaveHours=1;S.dirty=true;drawSheet();},
  std:()=>{S.r.clockIn=D.settings.defaultStartTime;S.r.clockOut=D.settings.defaultEndTime;S.dirty=true;drawSheet();},
  clr:v=>{S.r[v]='';S.dirty=true;drawSheet();},
  awayadd:()=>{S.r.awayList.push({id:uid(),start:'',end:'',memo:''});S.dirty=true;drawSheet();},awaydel:v=>{S.r.awayList.splice(+v,1);S.dirty=true;drawSheet();},
@@ -834,7 +847,7 @@ $('#main').addEventListener('touchend',e=>{if(!sw)return;const t=e.changedTouche
 document.addEventListener('input',e=>{const t=e.target;if(!S)return;
  if(S.type==='erase'){S[t.dataset.e]=t.value;$('#info').innerHTML=eraseInfo();$('[data-act=erase]').disabled=!eraseKeys().length;return;}
  S.dirty=true;$('#err').textContent='';if(S.type!=='day')return; // 入力し直したら、前のエラーは消します
- if(t.dataset.r){const k=t.dataset.r;S.r[k]=k==='breakMinutes'?(t.value===''?NaN:Math.round(+t.value)):k==='hourlyLeaveHours'?+t.value:t.value;}
+ if(t.dataset.r){const k=t.dataset.r;S.r[k]=k==='hourlyLeaveHours'?+t.value:t.value;}
  else if(t.dataset.a){const [i,k]=t.dataset.a.split('.');S.r.awayList[i][k]=t.value;}
  const x=t.parentElement.querySelector('[data-act=clr]');if(x)x.disabled=!t.value;
  $('#info').innerHTML=dayInfo();});
@@ -845,10 +858,15 @@ document.addEventListener('change',e=>{const t=e.target;
  const k=t.dataset.s;if(!k)return;let v=t.type==='checkbox'?t.checked:t.type==='number'?Number(t.value):t.value;
  if(t.type!=='checkbox'&&(t.value===''||t.type==='number'&&!(v>=+t.min&&v<=+t.max))){toast('入力できる範囲を確認してください');t.value=D.settings[k];return;}
  if((k==='coreTimeStart'&&v>=D.settings.coreTimeEnd)||(k==='coreTimeEnd'&&v<=D.settings.coreTimeStart)){toast('コアタイムの終了は開始より後にしてください');t.value=D.settings[k];return;}
+ if(k==='breakEnd'&&v<=D.settings.breakStart){toast('休憩の終了は開始より後にしてください');t.value=D.settings[k];return;}
  const q={...D.settings,[k]:v};
+ // 休憩の開始を終了より後ろへ動かしたときは、休憩の長さを保って終了もずらします
+ if(k==='breakStart'&&v>=q.breakEnd){const e=C.mins(v)+C.mins(q.breakEnd)-C.mins(D.settings.breakStart);if(e>1439){toast('休憩は日付をまたがない時間にしてください');t.value=D.settings[k];return;}q.breakEnd=C.hm(e);}
  if((k==='overtimeExceedMax'||k==='overtimeYearStartMonth')&&!Number.isInteger(v)){toast('整数で入力してください');t.value=D.settings[k];return;}
  if(q.monthlyOvertimeLimit>q.monthlyOvertimeMax||q.yearlyOvertimeLimit>q.yearlyOvertimeMax){toast('最大は、通常の上限以上にしてください');t.value=D.settings[k];return;}
- const old=D.settings[k];D.settings[k]=v;if(!save()){D.settings[k]=old;render();return;}toast('保存しました');if(k==='coreTimeEnabled')render();});
+ const old=D.settings;D.settings=q;if(!save()){D.settings=old;render();return;}toast('保存しました');if(k==='coreTimeEnabled'||k==='breakEnabled')render();
+ // ずらした終了時刻を画面にも反映します（時刻の入力中に欄が閉じないよう、描き直しはしません）
+ if(k==='breakStart')$('[data-s=breakEnd]').value=q.breakEnd;});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S&&!$('#dialog').innerHTML)tryClose();});
 const tick=()=>{if(tab==='home'&&!document.hidden&&!S)render();};
 addEventListener('resize',()=>{if(tab!=='set')render();});
