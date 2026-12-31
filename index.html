@@ -149,7 +149,8 @@ function dayCalc(d,date,nowMin){
 function activeDate(d,now){const t=ymd(now),y=addDays(t,-1),r=d.records[y];
  return now.getHours()<7&&!d.records[t]?.clockIn&&r&&r.clockIn&&!r.clockOut&&!isOffCat(r.category)&&(now.getHours()*60+now.getMinutes()+DAY-mins(r.clockIn))<22*60?y:t;}
 
-/* balance=通常日の過不足、holiday=振出・休出の過不足。2つは互いに相殺しない */
+/* balance=通常日の過不足、holiday=振出・休出の過不足（どちらも相殺前）。
+   振出の不足は通常日の残業から差し引く。通常日の不足は振出・休出の残業では埋めない */
 function monthSummary(d,ym,today){
  const iv=d.initialValues,std=d.settings.standardWorkHours*60,z={target:0,done:0,balance:0,holiday:0,hasHoliday:false,worked:0,credit:0,night:0,holidayWork:0,away:0,missing:[],remainDays:0,hasData:false};
  for(const x of datesOf(ym)){const wd=isWorkday(d,x);if(wd)z.target+=std;
@@ -165,7 +166,8 @@ function monthSummary(d,ym,today){
  for(const l of d.adjustmentLogs)if(l.kind!=='initial'&&l.target==='overtime'&&l.date.slice(0,7)===ym&&l.date>=iv.baseDate)extra+=l.deltaHours*60;
  if(extra)z.hasData=true;
  z.balance=Math.round(z.balance+extra);z.holiday=Math.round(z.holiday);z.done=Math.round(z.done+extra+Math.min(0,z.holiday));
- z.overtime=Math.max(0,z.balance)+Math.max(0,z.holiday);z.deficit=Math.min(0,z.balance)+Math.min(0,z.holiday);
+ const off=Math.min(Math.max(0,z.balance),Math.max(0,-z.holiday));
+ z.overtime=Math.max(0,z.balance)-off+Math.max(0,z.holiday);z.deficit=Math.min(0,z.balance)+Math.min(0,z.holiday+off);
  return z;}
 
 const addYears=(s,n)=>`${Number(s.slice(0,4))+n}${s.slice(4)}`;
