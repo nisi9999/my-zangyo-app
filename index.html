@@ -4,84 +4,278 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MyZangyo</title>
-<meta name="theme-color" content="#0f172a">
-<meta name="color-scheme" content="dark">
+<!-- この2つの値は、下の「外観モード」のスクリプトがライト・ダークに合わせて書き換えます -->
+<meta name="theme-color" content="#f2f2f7">
+<meta name="color-scheme" content="light dark">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MyZangyo">
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" href="icon-192.png">
+<!-- ホーム画面用のアイコン。?v= は、画像を差し替えたときに古い画像が使われないようにする番号です -->
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=2">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2">
 <style>
-:root{--bg:#0f172a;--card:#1e293b;--line:#334155;--tx:#e2e8f0;--sub:#94a3b8;--plus:#fbbf24;--minus:#38bdf8;--leave:#4ade80;--away:#c084fc;--bad:#f87171;--btn:#2563eb}
+/* ============================================================
+   1. 色
+   画面の色は、すべてここの変数で決めています。
+   ライト用が基本で、<html data-theme="dark"> のときだけダーク用に置き換わります。
+   data-theme は、このすぐ下にある「外観モード」のスクリプトが付けます。
+   アクセントカラーは青1色です。赤（--bad）は警告と削除だけに使います。
+   ============================================================ */
+:root{
+  color-scheme:light;
+  --bg:#f2f2f7;          /* 画面の背景 */
+  --card:#ffffff;        /* グループ（白い枠）の背景 */
+  --tx:#000000;          /* 本文の文字 */
+  --sub:#6c6c70;         /* 補足の文字 */
+  --line:#d1d1d6;        /* 区切り線 */
+  --fill:#e9e9eb;        /* ボタンや時刻欄のグレー */
+  --track:#e5e5ea;       /* 進み具合バーの下地、オフのスイッチ */
+  --thumb:#ffffff;       /* 切り替えボタンで選ばれている側の背景 */
+  --accent:#007aff;      /* アクセント：塗り */
+  --accent-tx:#0066d6;   /* アクセント：文字（小さくても読めるよう少し濃い青） */
+  --accent-2:#73b5ff;    /* アクセントの中間の濃さ（年休の前年度分） */
+  --accent-3:#b5d7ff;    /* アクセントの薄い色（年休の今年度分） */
+  --bad:#d70015;         /* 警告・削除 */
+  --tabbar:#f9f9f9;      /* 下のタブバー */
+  --dim:rgba(0,0,0,.35); /* シートの後ろを暗くする色 */
+  --toast:#2c2c2e;       /* 一時的なお知らせの背景 */
+  /* 下から出るシートの中で使う色（.sheet で上の変数に入れ替えます） */
+  --sheet-bg:#f2f2f7;--sheet-card:#ffffff;--sheet-fill:#e9e9eb;--sheet-line:#d1d1d6;
+  /* リスト1行の高さ。画面の高さに合わせて、下の「6. 画面の高さ」で変えます */
+  --row:37px;
+}
+:root[data-theme=dark]{
+  color-scheme:dark;
+  --bg:#000000;--card:#1c1c1e;--tx:#ffffff;--sub:#98989f;--line:#38383a;
+  --fill:#2c2c2e;--track:#39393d;--thumb:#636366;
+  --accent:#0a84ff;--accent-tx:#409cff;--accent-2:#0b5cad;--accent-3:#4d6f96;
+  --bad:#ff6961;--tabbar:#161617;--dim:rgba(0,0,0,.55);--toast:#3a3a3c;
+  --sheet-bg:#1c1c1e;--sheet-card:#2c2c2e;--sheet-fill:#3a3a3c;--sheet-line:#48484a;
+}
+
+/* ============================================================
+   2. 全体の土台
+   ============================================================ */
 *{box-sizing:border-box;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:16px/1.5 -apple-system,"Hiragino Sans",sans-serif;-webkit-text-size-adjust:100%;overflow:hidden}
+/* 文字は端末の標準フォント（英数字はSF Pro、日本語はヒラギノ）を使います */
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif;-webkit-text-size-adjust:100%;overflow:hidden}
+/* 上に画面の中身、下にタブバーを縦に並べます。数字は桁がそろう字形にします */
 body{display:flex;flex-direction:column;position:relative;height:100dvh;font-variant-numeric:tabular-nums}
-/* iOS 26のホーム画面アプリは100%/100dvhが時計部分だけ短くなるため、画面全体の高さを使う */
+/* iOS 26のホーム画面アプリは100%/100dvhが時計部分だけ短くなるため、画面全体の高さを使います */
 @media (display-mode:standalone){html,body{height:100vh}}
-main{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:calc(env(safe-area-inset-top) + 14px) calc(env(safe-area-inset-right) + 16px) 24px calc(env(safe-area-inset-left) + 16px)}
-main>*{max-width:560px;margin-left:auto;margin-right:auto}main>button{display:block}
-nav{display:flex;background:var(--card);border-top:1px solid var(--line);padding:0 env(safe-area-inset-right) max(0px,env(safe-area-inset-bottom) - 14px) env(safe-area-inset-left)}
-nav button{flex:1;background:none;color:var(--sub);font-size:11px;padding:8px 0 6px;min-height:52px;border-radius:0;display:flex;flex-direction:column;align-items:center;gap:2px}
-nav button[aria-current]{color:var(--tx);font-weight:600}
-nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-button{font:inherit;color:var(--tx);background:var(--line);border:0;border-radius:12px;padding:10px 14px;min-height:44px;cursor:pointer}
-button:active{filter:brightness(1.2)} button:disabled{opacity:.55}
-:focus-visible{outline:2px solid var(--minus);outline-offset:2px}
-.pri{background:var(--btn);color:#fff;font-weight:600}.danger{background:#7f1d1d;color:#fecaca}.ghost{background:none;color:var(--minus);padding:8px}
-.w{width:100%}.row{display:flex;align-items:center;gap:10px}.sp{justify-content:space-between}.grow{flex:1;min-width:0}
-.card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:14px}
-h1{font-size:20px;margin:0}h2{font-size:15px;margin:0 0 10px}
-.sub{color:var(--sub);font-size:13px}.plus{color:var(--plus)}.minus{color:var(--minus)}.leave{color:var(--leave)}.away{color:var(--away)}.bad{color:var(--bad)}
-.badge{background:#14532d;color:#bbf7d0;border-radius:99px;font-size:13px;padding:6px 12px;min-height:0;white-space:nowrap}
-.warn{display:block;width:100%;text-align:left;background:#422006;color:#fde68a;font-size:14px;border-radius:12px;padding:10px 14px;margin-bottom:10px}
-.warn.hard{background:#450a0a;color:#fecaca}
-.big{font-size:52px;line-height:1.15;font-weight:700;letter-spacing:-.02em}
-.bar{height:10px;border-radius:5px;background:var(--bg);overflow:hidden;display:flex;margin:8px 0 6px}.bar i{display:block;background:var(--minus);height:100%}.bar i+i{border-left:2px solid var(--card)}
-.punch{display:block;width:100%;min-height:112px;border-radius:24px;font-size:28px;font-weight:700;background:var(--btn);color:#fff;margin-bottom:12px}
-.punch.out{background:#b45309}.punch.done{background:var(--card);color:var(--sub);font-size:22px;opacity:1}
-.awaybtn{width:100%;min-height:64px;border-radius:18px;font-size:18px;font-weight:600;background:#3b2764;color:#e9d5ff;margin-bottom:14px}.awaybtn.on{background:#9333ea;color:#fff}
-dl{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:0}dt{color:var(--sub)}dd{margin:0;text-align:right}
-.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.cal .wd{text-align:center;font-size:12px;color:var(--sub)}
-.cell{background:var(--card);border-radius:8px;min-height:62px;padding:4px 1px;font-size:11px;line-height:1.35;display:flex;flex-direction:column;align-items:center}
-.cell b{font-size:13px;font-weight:500}.cell.off{background:#162033}.cell.off b{color:#fb7185}.cell.today{box-shadow:inset 0 0 0 2px var(--minus)}
-.tag{font-size:10px;border-radius:4px;padding:0 4px;background:#14532d;color:#bbf7d0;white-space:nowrap}.tag.g{background:var(--line);color:var(--tx)}
-.dot{width:6px;height:6px;border-radius:50%;background:var(--away);margin-top:3px}
-.seg{display:flex;background:var(--card);border-radius:12px;padding:3px;margin-bottom:14px}.seg button{flex:1;background:none;color:var(--sub);min-height:40px;padding:4px}.seg button[aria-pressed=true]{background:var(--line);color:var(--tx);font-weight:600}
-label.f{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;border-top:1px solid var(--line)}label.f:first-of-type{border-top:0}
-input,select,textarea{font:inherit;font-size:16px;color:var(--tx);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:42px;min-width:0;-webkit-appearance:none;appearance:none}
-input[type=number]{width:84px;text-align:right}input[type=time]{width:108px}input[type=date]{width:150px}textarea{width:100%}
-input[type=checkbox]{width:50px;height:30px;min-height:0;border-radius:15px;padding:0;position:relative;background:var(--line);flex:none}input[type=checkbox]::after{content:"";position:absolute;width:24px;height:24px;border-radius:50%;background:#fff;top:2px;left:2px;transition:left .15s}input[type=checkbox]:checked{background:#16a34a}input[type=checkbox]:checked::after{left:22px}
-.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{padding:6px 12px;font-size:14px;flex:1 0 auto}.chips [aria-pressed=true]{background:var(--btn);color:#fff;font-weight:600}
-.ov{position:absolute;inset:0;background:#020617b3;display:flex;align-items:flex-end;justify-content:center;z-index:5}.ov.mid{align-items:center;padding:20px;z-index:9}
-.sheet{background:var(--card);width:100%;max-width:560px;max-height:92%;overflow-y:auto;overscroll-behavior:contain;border-radius:20px 20px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px)}.mid .sheet{border-radius:20px;max-width:380px;padding:20px}
-.sheet h2{font-size:18px}.sec{margin:14px 0}.awayrow{background:#0f172a80;border-radius:12px;padding:10px;margin-bottom:8px}
-.log{border-top:1px solid var(--line);padding:8px 0;font-size:14px}.log:first-of-type{border-top:0}
-#toast{position:absolute;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 72px);margin:auto;max-width:420px;background:#f1f5f9;color:#0f172a;border-radius:12px;padding:6px 8px 6px 16px;display:flex;align-items:center;justify-content:space-between;min-height:48px;z-index:12}#toast[hidden]{display:none}#toast button{background:none;color:#1d4ed8;font-weight:600}
-svg text{fill:var(--sub);font-size:10px}
-/* 設定以外は1画面に収める。画面が極端に低いときだけスクロールになる */
+/* 時計やノッチに重ならないよう、端末が教えてくれる安全な余白（safe-area）を足します */
+main{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + 16px) 28px calc(env(safe-area-inset-left) + 16px)}
+main>*{max-width:560px;margin-left:auto;margin-right:auto}
+h1{font-size:28px;line-height:1.2;font-weight:700;margin:0}
+h2{font-size:17px;font-weight:600;margin:0}
+p{margin:0}
+/* 横並びの部品：row=横に並べる、sp=両端に寄せる、grow=余った幅を使う、w=横幅いっぱい */
+.row{display:flex;align-items:center;gap:10px}.sp{justify-content:space-between}.grow{flex:1;min-width:0}.w{width:100%}
+/* 文字の役割：sub=補足、plus=残業（青）、bad=警告（赤）。不足は符号（−）で分かるので色を付けません */
+.sub{color:var(--sub);font-size:13px}.plus{color:var(--accent-tx)}.bad{color:var(--bad)}
+/* 線画のアイコン。色は周りの文字と同じになります */
+.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.chev{width:15px;height:15px;stroke-width:2.6;color:var(--sub);opacity:.6}
+
+/* ============================================================
+   3. グループ化リスト（iOSの「設定」と同じ形）
+   .group の中に、小さな見出し(.gh)・白い枠(.card)・補足(.gf)を縦に並べます。
+   ============================================================ */
+.group{margin-bottom:26px}
+.gh{font-size:13px;font-weight:400;color:var(--sub);margin:0 16px 6px;display:flex;align-items:center;justify-content:space-between;min-height:18px}
+.gf{font-size:12px;color:var(--sub);margin:6px 16px 0}
+.card{background:var(--card);border-radius:12px;padding:12px 16px}
+/* 行を並べるリスト。区切り線は、iOSと同じく左だけ文字の位置まで下げます */
+.list{padding:0 0 0 16px;overflow:hidden}
+.list>*{padding-right:16px}
+.list>*+*{border-top:.5px solid var(--line)}
+/* 入力欄のある行（左に項目名、右に値） */
+label.f,.f{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px}
+/* 押せる行。文字は左寄せで、押している間だけグレーになります */
+.rowb{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:46px;text-align:left;background:none;border-radius:0;color:var(--tx);padding:8px 16px 8px 0;font-weight:400}
+.rowb.act{color:var(--accent-tx)}.rowb.del{color:var(--bad)}
+.rowb:active{opacity:1;background:var(--fill)}
+.rowb .ic:not(.chev){color:var(--accent-tx)}
+/* 項目名と値だけの行。c2を付けると2列になり、低い画面でも収まります */
+.kv>div{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:var(--row);font-size:15px;white-space:nowrap;padding-right:16px}
+.kv>div+div{border-top:.5px solid var(--line)}
+.kv span{color:var(--tx)}.kv b{font-weight:400;color:var(--sub)}
+.kv .plus b{color:var(--accent-tx)}.kv .bad b{color:var(--bad)}
+.kv.c2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.kv.c2>div{font-size:14px}.kv.c2>div:nth-child(2){border-top:0}
+
+/* ============================================================
+   4. ボタン・入力欄などの部品
+   ============================================================ */
+button{font:inherit;color:var(--accent-tx);background:var(--fill);border:0;border-radius:10px;padding:8px 14px;min-height:44px;cursor:pointer}
+button:active{opacity:.55}button:disabled{opacity:.35}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* 文字だけのボタン（シートの「閉じる」「保存」、見出しの横のリンクなど） */
+.txt{background:none;padding:0 4px;min-height:36px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center}.txt.strong{font-weight:600}
+.gh .txt{font-size:13px;min-height:26px;padding:0 0 0 14px}
+/* 白い枠と同じ見た目の、横に並べるボタン */
+.plain{background:var(--card)}
+/* 前月・翌月の矢印 */
+.nav{background:none;min-width:44px;padding:0;display:grid;place-items:center}
+/* 出勤・退勤：画面でいちばん大事な操作なので、アクセントカラーで塗ります */
+.punch{display:block;width:100%;border-radius:14px;font-size:20px;font-weight:600;background:var(--accent);color:#fff}
+/* 押す必要がない状態（勤務終了・年休の日） */
+.punch.done{background:var(--card);color:var(--sub);font-size:17px;font-weight:400}
+.awaybtn{width:100%;font-size:17px;border-radius:14px;background:var(--card)}
+/* 大きい数字（今月の過不足、年休の残り） */
+.big{font-size:42px;line-height:1.1;font-weight:700;letter-spacing:-.02em}.big.s{font-size:28px}
+/* 進み具合のバー */
+.bar{height:6px;border-radius:3px;background:var(--track);overflow:hidden;display:flex;margin:8px 0}
+.bar i{display:block;background:var(--accent);height:100%}.bar i+i{border-left:2px solid var(--card)}
+/* 色見本の四角（グラフや年休の内訳の説明用） */
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--accent);margin-right:5px;vertical-align:-1px}
+.sw.ln{height:2px;border-radius:1px;width:14px;background:var(--tx);vertical-align:4px}.sw.mi{background:var(--sub)}
+/* お知らせの行。長い文は2行までにします */
+.alert{gap:10px;justify-content:flex-start;font-size:14px;line-height:1.35}
+.alert span{flex:1;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.sheet .alert span{display:block}
+.alert.hard .ic:not(.chev){color:var(--bad)}
+/* 2〜3択の切り替え（iOSのセグメンテッドコントロール） */
+.seg{display:flex;background:var(--track);border-radius:9px;padding:2px}
+.seg button{flex:1;background:none;color:var(--tx);min-height:32px;padding:2px 4px;font-size:14px;border-radius:7px}
+.seg button[aria-pressed=true]{background:var(--thumb);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+/* 曜日や期間を選ぶ小さなボタン */
+.chips{display:flex;gap:6px;padding:10px 16px 10px 0}.chips button{flex:1;padding:4px 0;font-size:15px;min-height:38px;color:var(--tx)}
+.chips [aria-pressed=true]{background:var(--accent);color:#fff;font-weight:600}
+/* 入力欄。枠線は付けず、右寄せの文字だけにします（文字が16px未満だとiPhoneで画面が拡大されるため16pxにします） */
+input,select,textarea{font:inherit;font-size:16px;color:var(--sub);background:none;border:0;border-radius:8px;padding:6px 0;min-height:36px;min-width:0;-webkit-appearance:none;appearance:none}
+input::placeholder,textarea::placeholder{color:var(--sub);opacity:.7}
+input[type=number]{width:84px;text-align:right}
+/* 日付と時刻は、iOSの標準と同じグレーの角丸にします */
+input[type=time],input[type=date]{background:var(--fill);color:var(--tx);padding:5px 10px;min-height:34px}
+input[type=time]{width:110px}input[type=date]{width:142px}
+input.w,textarea{width:100%;color:var(--tx);text-align:left}textarea{display:block;resize:none;padding:10px 16px 10px 0}
+/* 選択メニュー。右端の上下の矢印で、選べることを示します */
+select{padding-right:18px;text-align:right;text-align-last:right;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 20' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 7l4-4 4 4M2 13l4 4 4-4'/%3E%3C/svg%3E") right center/9px 15px no-repeat}
+/* オン・オフのスイッチ */
+input[type=checkbox]{width:51px;height:31px;min-height:0;border-radius:16px;padding:0;position:relative;background:var(--track);flex:none;transition:background .15s}
+input[type=checkbox]::after{content:"";position:absolute;width:27px;height:27px;border-radius:50%;background:#fff;top:2px;left:2px;transition:left .15s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+input[type=checkbox]:checked{background:var(--accent)}input[type=checkbox]:checked::after{left:22px}
+
+/* 画面下のタブバー。選んでいるタブだけアクセントカラーになります */
+nav{display:flex;background:var(--tabbar);border-top:.5px solid var(--line);padding:0 env(safe-area-inset-right) max(0px,env(safe-area-inset-bottom) - 14px) env(safe-area-inset-left)}
+nav button{flex:1;background:none;color:var(--sub);font-size:10px;font-weight:500;padding:7px 0 5px;min-height:50px;border-radius:0;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button[aria-current]{color:var(--accent-tx)}
+nav .ic{width:25px;height:25px;stroke-width:1.8}
+
+/* 下から出るシート（日の編集、初期値など）。中では色の変数をシート用に入れ替えます */
+.ov{position:absolute;inset:0;background:var(--dim);display:flex;align-items:flex-end;justify-content:center;z-index:5}
+.sheet{--bg:var(--sheet-bg);--card:var(--sheet-card);--fill:var(--sheet-fill);--line:var(--sheet-line);background:var(--bg);width:100%;max-width:560px;max-height:92%;overflow-y:auto;overscroll-behavior:contain;border-radius:14px 14px 0 0;padding:0 16px calc(env(safe-area-inset-bottom) + 20px)}
+.sheet .group{margin-bottom:20px}
+/* シートの上部バー。中身をスクロールしても「保存」とエラーが見えるよう固定します */
+.sbar{position:sticky;top:0;z-index:2;background:var(--bg);margin:0 -16px 8px;padding:8px 12px 6px}
+.sbar>div{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px}
+.sbar .txt:first-child{justify-self:start}.sbar .txt.strong{justify-self:end}
+.sbar p{font-size:13px;text-align:center;padding:2px 8px 4px}.sbar p:empty{display:none}
+/* 確認ダイアログ（iOSのアラートと同じ、中央の小さな枠） */
+.ov.mid{align-items:center;padding:20px;z-index:9}
+.dlg{--card:var(--sheet-card);--line:var(--sheet-line);background:var(--card);border-radius:14px;width:280px;max-width:100%;overflow:hidden;text-align:center}
+.dlg p{font-size:13px;padding:4px 16px 18px}.dlg h2{padding:18px 16px 0}
+.dlg div{display:flex;border-top:.5px solid var(--line)}
+.dlg button{flex:1;background:none;border-radius:0}.dlg button+button{border-left:.5px solid var(--line);font-weight:600}.dlg .del{color:var(--bad)}
+/* 操作後に少しだけ出るお知らせ（「元に戻す」付き） */
+#toast{position:absolute;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 66px);margin:auto;max-width:420px;background:var(--toast);color:#fff;font-size:15px;border-radius:12px;padding:4px 8px 4px 16px;display:flex;align-items:center;justify-content:space-between;min-height:46px;z-index:12}
+#toast[hidden]{display:none}#toast button{background:none;color:#6cb6ff;font-weight:600}
+
+/* ============================================================
+   5. ホーム・カレンダー・レポート（スクロールせず1画面に収める）
+   ============================================================ */
+/* 月を切り替えるとき、出ていく月の写しを置く場所です */
 #ghost{position:absolute;inset:0;overflow:hidden;pointer-events:none}#ghost>*{position:absolute;margin:0!important}
-main.fit{overflow-x:hidden;touch-action:pan-y;display:flex;flex-direction:column;gap:10px;padding-bottom:12px}
+/* 縦に並べ、余った高さは「伸びてよい部品」（カレンダー・グラフ・履歴）に配ります */
+main.fit{overflow-x:hidden;touch-action:pan-y;display:flex;flex-direction:column;gap:12px;padding-bottom:12px}
 main.fit>*{flex:none;width:100%;margin-top:0;margin-bottom:0}
-main.fit .card{padding:12px 14px}main.fit .warn{padding:8px 12px;font-size:13px}
-main.fit .big{font-size:44px}main.fit .seg button{min-height:36px}
-.warn span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-main.fit>.punch{flex:1 0 76px;min-height:0;max-height:220px;display:grid;place-content:center;text-align:center}
-main.fit>.awaybtn{min-height:54px}
-.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 6px;text-align:center}
-.tiles div{font-size:16px;font-weight:600;white-space:nowrap}.tiles small{display:block;font-size:11px;font-weight:400;color:var(--sub)}
-#main .tiles.t4{grid-template-columns:repeat(4,minmax(0,1fr))}.t4 div{font-size:15px}
-main.fit>.cal{flex:1 0 auto;grid-auto-rows:minmax(50px,1fr);grid-template-rows:auto}
-main.fit .cell{min-height:0;overflow:hidden}
-.grow1{flex:1 0 170px!important;display:flex;flex-direction:column;min-height:0;max-height:380px}
-#chart{flex:1;min-height:0}#chart svg{display:block}
-.hist{flex:1 0 84px!important;min-height:0;display:flex;flex-direction:column;overflow:hidden}
-.hist .log{white-space:nowrap;padding:5px 0;font-size:13px}.hist .log .grow{overflow:hidden;text-overflow:ellipsis}
-main.fit .tight dl{gap:3px 12px;font-size:15px}
-@media (max-height:700px){main.fit>.punch{flex-basis:56px}main.fit .warn span{-webkit-line-clamp:1}main.fit{gap:7px;padding-top:calc(env(safe-area-inset-top) + 8px);padding-bottom:8px}main.fit .card{padding:9px 12px}main.fit .big{font-size:34px}main.fit h2{margin-bottom:4px}main.fit .bar{margin:5px 0 4px}main.fit>.awaybtn{min-height:46px}main.fit>.cal{grid-auto-rows:minmax(44px,1fr)}}
+main.fit>.punch{min-height:58px;display:grid;place-content:center;text-align:center}main.fit>.awaybtn{min-height:48px}
+/* カレンダー上部の集計（過不足・実労働・月目標） */
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 6px;text-align:center;padding:10px 8px}
+.tiles div{font-size:17px;font-weight:600;white-space:nowrap}.tiles small{display:block;font-size:11px;font-weight:400;color:var(--sub)}
+.tiles.t4{grid-template-columns:repeat(4,minmax(0,1fr))}.t4 div{font-size:15px}
+/* カレンダー本体。日付の枠は塗らず、週の間に細い線だけ引きます */
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:var(--card);border-radius:12px;padding:0 4px 4px;grid-template-rows:26px;grid-auto-rows:minmax(50px,1fr)}
+main.fit>.cal{flex:1 0 auto}
+.cal .wd{text-align:center;font-size:11px;color:var(--sub);align-self:center}
+.cell,.cal>span{border-top:.5px solid var(--line)}
+.cell{background:none;color:var(--tx);border-radius:0;min-height:0;overflow:hidden;padding:3px 0 0;font-size:11px;line-height:1.3;display:flex;flex-direction:column;align-items:center}
+.cell b{font-size:16px;font-weight:400;line-height:24px;min-width:24px;border-radius:12px}
+/* 休日はグレー、今日はアクセントカラーの丸で示します */
+.cell.off b{color:var(--sub);opacity:.75}.cell.today b{background:var(--accent);color:#fff;font-weight:600;opacity:1}
+.tag{font-size:10px;border-radius:4px;padding:0 4px;background:var(--fill);color:var(--tx);white-space:nowrap}
+.dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--sub);margin-top:3px}
+/* グラフ：グループごと高さを伸ばし、実際の大きさに合わせてJavaScriptで描きます */
+.grow1{flex:1 0 170px!important;display:flex;flex-direction:column;min-height:0;max-height:400px}
+.grow1 .card{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 12px}
+#chart{flex:1;min-height:0}#chart svg{display:block}#chart text{fill:var(--sub);font-size:10px}
+/* 履歴：残った高さに入る件数だけ表示します */
+.hist{flex:1 0 110px!important;min-height:0;display:flex;flex-direction:column}
+.hist .card{flex:0 1 auto;min-height:0;overflow:hidden}
+#hist{flex:1;min-height:0;overflow:hidden}
+.log{font-size:14px;padding:8px 16px 8px 0;min-height:40px}
+.hist .log{white-space:nowrap}.hist .log .grow{overflow:hidden;text-overflow:ellipsis}
+.log b{font-weight:400;color:var(--sub)}.log b.plus{color:var(--accent-tx)}
+
+/* ============================================================
+   6. 画面の高さに合わせた調整
+   ホーム画面から開いたiPhoneでは、ここで比べる高さが時計の部分だけ小さくなります。
+   （例：iPhone 17 Proは874ではなく812。境目の数字はその値に合わせています）
+   ============================================================ */
+@media (min-height:880px){:root{--row:44px}}
+@media (max-height:800px){:root{--row:33px}}
+@media (max-height:770px){
+  :root{--row:32px}
+  main.fit{gap:8px;padding-top:calc(env(safe-area-inset-top) + 6px);padding-bottom:8px}
+  main.fit h1{font-size:22px}main.fit .big{font-size:32px}main.fit .big.s{font-size:24px}
+  main.fit .card:not(.list):not(.tiles){padding-top:8px;padding-bottom:8px}main.fit .gh{margin-bottom:3px}main.fit .gf{margin-top:3px}
+  main.fit .bar{margin:5px 0}main.fit>.punch{min-height:50px}main.fit>.awaybtn{min-height:44px}
+  main.fit .rowb{min-height:38px;padding-top:4px;padding-bottom:4px}main.fit .alert span{-webkit-line-clamp:1}
+  .cal{grid-auto-rows:minmax(44px,1fr)}
+  /* ホームの「今日」は2列にして高さを節約します（1行目の勤務時間だけ横幅いっぱい） */
+  .day{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.day>div:first-child{grid-column:1/-1}
+}
 </style>
+<script>
+/* ============================================================
+   外観モード（端末に合わせる／ライト／ダーク）
+   画面が一瞬ちがう色で出るのを防ぐため、中身を描く前のここで実行します。
+   選択は勤務データとは別のキーで、この端末のlocalStorageに保存します。
+   （バックアップの読み込みや初期化をしても、外観の選択は変わりません）
+   ============================================================ */
+const Theme=(()=>{
+  const KEY='myzangyo.theme';
+  const device=matchMedia('(prefers-color-scheme:dark)'); // 端末がダークモードかどうか
+  let choice='auto';                                      // いまの選択（auto / light / dark）
+
+  // 保存されている選択を読みます。未保存や想定外の値は「端末に合わせる」とします
+  function read(){
+    try{const v=localStorage.getItem(KEY);choice=v==='light'||v==='dark'?v:'auto';}catch(e){/* 読めないときは今の選択のままにします */}
+  }
+  // 選択と端末の設定から実際の色を決めて、画面に反映します
+  function apply(){
+    const root=document.documentElement,dark=choice==='dark'||choice==='auto'&&device.matches;
+    root.dataset.theme=dark?'dark':'light';
+    // ブラウザ側の色（ステータスバー周辺、入力欄など）も同じモードにそろえます
+    document.querySelector('meta[name=color-scheme]').content=dark?'dark':'light';
+    document.querySelector('meta[name=theme-color]').content=getComputedStyle(root).getPropertyValue('--bg').trim();
+  }
+  // 設定画面で選ばれたときに、反映して保存します。保存できたかどうかを返します
+  function set(v){
+    choice=v;apply();
+    try{localStorage.setItem(KEY,v);return true;}catch(e){return false;}
+  }
+  read();apply();
+  // 使っている途中で端末のモードが変わったら、すぐに合わせます
+  device.addEventListener('change',apply);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)apply();});
+  return {KEY,set,get:()=>choice,reload:()=>{read();apply();}};
+})();
+</script>
 </head>
 <body>
 <main id="main"></main>
@@ -272,62 +466,88 @@ function save(){hideToast();try{localStorage.setItem(KEY,JSON.stringify(D));retu
 /* 変更→保存。保存に失敗したら元に戻す */
 function commit(fn,msg,undo){const old=clone(D);fn();if(!save()){D=old;render();return false;}render();if(msg)toast(msg,undo&&(()=>{D=old;save();render();}));return true;}
 
+/* 画面の下に短いお知らせを出します。undoを渡すと「元に戻す」ボタンが付きます */
 let tt;function toast(m,undo){const t=$('#toast');t.innerHTML=`<span>${esc(m)}</span>${undo?'<button>元に戻す</button>':''}`;t.hidden=false;if(undo)t.querySelector('button').onclick=()=>{t.hidden=true;undo();};clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,undo?6000:3000);}
-function ask(title,msg,ok,danger){return new Promise(res=>{const o=$('#dialog');o.innerHTML=`<div class="ov mid"><div class="sheet" role="alertdialog" aria-modal="true" aria-label="${esc(title)}"><h2>${esc(title)}</h2><p>${esc(msg)}</p><div class="row"><button class="grow" data-n>キャンセル</button><button class="grow ${danger?'danger':'pri'}" data-y>${esc(ok)}</button></div></div></div>`;
+/* iOSのアラートに似せた確認ダイアログ。押されたボタンに応じてtrue/falseを返します */
+function ask(title,msg,ok,danger){return new Promise(res=>{const o=$('#dialog');o.innerHTML=`<div class="ov mid"><div class="dlg" role="alertdialog" aria-modal="true" aria-label="${esc(title)}"><h2>${esc(title)}</h2><p>${esc(msg)}</p><div><button data-n>キャンセル</button><button class="${danger?'del':''}" data-y>${esc(ok)}</button></div></div></div>`;
  const end=v=>{o.innerHTML='';res(v);};o.querySelector('[data-n]').onclick=()=>end(false);const y=o.querySelector('[data-y]');y.onclick=()=>end(true);y.focus();});}
 
 /* ---------- 画面状態 ---------- */
 let tab='home',ym=today().slice(0,7),rep='ot',S=null;
-const ICON={home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 2v5M16 2v5"/>',report:'<path d="M4 21V11M10 21V4M16 21v-7M21 21H3"/>',set:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'};
+/* 線画のアイコン（24×24の枠に線で描いたもの）。色は文字色に合わせて自動で変わります */
+const ICON={
+ home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
+ cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 2.5v4M16 2.5v4"/>',
+ report:'<path d="M5 20v-7M12 20V4M19 20v-11"/>',
+ set:'<path d="M3 7h10M19 7h2M3 17h2M11 17h10"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>',
+ left:'<path d="M15 5l-7 7 7 7"/>',right:'<path d="M9 5l7 7-7 7"/>',check:'<path d="M5 13l4.5 4.5L19 7"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',clear:'<path d="M7 7l10 10M17 7L7 17"/>',
+ info:'<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.4v.1"/>'};
+const ic=(name,c='')=>`<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true">${ICON[name]}</svg>`;
+/* 行の右端に付ける「›」。押すと次の画面が開くことを示します */
+const CHEV=ic('right','chev');
+/* グループ：小さな見出し＋白い枠＋補足文。リストの行はbodyにそのまま並べます */
+const group=(title,body,foot='',c='')=>`<section class="group ${c}">${title?`<h2 class="gh">${title}</h2>`:''}<div class="card list">${body}</div>${foot?`<p class="gf">${foot}</p>`:''}</section>`;
+/* 押せる行。kindは act=操作（青）、del=削除（赤）、空=次の画面を開く（右に「›」） */
+const rowBtn=(label,act,v='',kind='')=>`<button class="rowb ${kind}" data-act="${act}" data-v="${v}">${label}${kind?'':CHEV}</button>`;
+/* 項目名と値の行 */
+const kv=(name,v,c='')=>`<div class="${c}"><span>${name}</span><b>${v}</b></div>`;
+/* シートの上部バー：左に閉じる、中央に題名、右に保存などの操作。入力エラーもここに出します */
+const sheetBar=(title,act='',label='',left='閉じる')=>`<header class="sbar"><div><button class="txt" data-act="close">${left}</button><h2>${title}</h2>${act?`<button class="txt strong" data-act="${act}">${label}</button>`:'<span></span>'}</div><p class="bad" id="err" role="alert"></p></header>`;
 const TABS=[['home','ホーム'],['cal','カレンダー'],['report','レポート'],['set','設定']];
+/* タブバーと、選ばれている画面を描き直します */
 function render(){
- $('#nav').innerHTML=TABS.map(([k,n])=>`<button data-act="tab" data-v="${k}" ${tab===k?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${n}</button>`).join('');
+ $('#nav').innerHTML=TABS.map(([k,n])=>`<button data-act="tab" data-v="${k}" ${tab===k?'aria-current="page"':''}>${ic(k)}${n}</button>`).join('');
  const m=$('#main');m.className=tab==='set'?'':'fit';m.innerHTML={home,cal,report,set}[tab]();
  if(tab==='report')fitReport();}
 
 /* ---------- ホーム ---------- */
+/* いま知らせるべきことを集めます。hardが付いたもの（上限超えなど）を先に並べます */
 function alerts(t){
  const a=[],add=(m,act,v,hard)=>a.push({m,act,v,hard});
  if(loadError)add('保存データを読み込めなかったため、初期状態で起動しました。設定からバックアップを読み込んでください。','tab','set',1);
- if(!D.initialValues.configured)add('はじめに初期値（年休の残り・今月の残業実績）を入力してください ›','initial');
+ if(!D.initialValues.configured)add('はじめに初期値（年休の残り・今月の残業実績）を入力してください','initial');
  const m=C.monthSummary(D,t.slice(0,7),t),act=C.activeDate(D,new Date()),miss=[...C.monthSummary(D,C.addMonths(t.slice(0,7),-1),t).missing,...m.missing].filter(x=>x!==act);
- if(miss.length)add(`打刻が完了していない日が${miss.length}日あります：${miss.slice(-3).map(md).join('、')}${miss.length>3?' ほか':''} ›`,'day',miss[miss.length-1]);
+ if(miss.length)add(`打刻が完了していない日が${miss.length}日あります：${miss.slice(-3).map(md).join('、')}${miss.length>3?' ほか':''}`,'day',miss[miss.length-1]);
  const s=D.settings,Y=C.yearOvertime(D,t.slice(0,7),t),f=v=>C.fmtH(v,false),lim=s.monthlyOvertimeLimit*60,yl=s.yearlyOvertimeLimit*60;
- if(m.overtime>s.monthlyOvertimeMax*60)add(`今月の残業が最大${s.monthlyOvertimeMax}hを超えました（${f(m.overtime)}） ›`,'ot','',1);
- else if(m.overtime>lim)add(`今月の残業が${s.monthlyOvertimeLimit}hを超えました（${f(m.overtime)}・最大${s.monthlyOvertimeMax}h） ›`,'ot','',m.overtime>=s.monthlyOvertimeMax*48);
- else if(m.overtime>=lim*.8)add(Y.count>=s.overtimeExceedMax?`今月の残業が${f(m.overtime)}です。${s.monthlyOvertimeLimit}h超えの回数が残っていないため、今月は${s.monthlyOvertimeLimit}hまでです ›`:`今月の残業が上限の80%を超えました（${f(m.overtime)} / ${s.monthlyOvertimeLimit}h） ›`,'ot','',Y.count>=s.overtimeExceedMax);
- if(Y.count>s.overtimeExceedMax)add(`月${s.monthlyOvertimeLimit}h超えが年${s.overtimeExceedMax}回の上限を超えました（${Y.count}回） ›`,'ot','',1);
- if(Y.total>s.yearlyOvertimeMax*60)add(`年間の残業が最大${s.yearlyOvertimeMax}hを超えました（${f(Y.total)}） ›`,'ot','',1);
- else if(Y.total>yl)add(`年間の残業が${s.yearlyOvertimeLimit}hを超えました（${f(Y.total)}・最大${s.yearlyOvertimeMax}h） ›`,'ot','',Y.total>=s.yearlyOvertimeMax*48);
- else if(Y.total>=yl*.8)add(`年間の残業が上限の80%を超えました（${f(Y.total)} / ${s.yearlyOvertimeLimit}h） ›`,'ot');
+ if(m.overtime>s.monthlyOvertimeMax*60)add(`今月の残業が最大${s.monthlyOvertimeMax}hを超えました（${f(m.overtime)}）`,'ot','',1);
+ else if(m.overtime>lim)add(`今月の残業が${s.monthlyOvertimeLimit}hを超えました（${f(m.overtime)}・最大${s.monthlyOvertimeMax}h）`,'ot','',m.overtime>=s.monthlyOvertimeMax*48);
+ else if(m.overtime>=lim*.8)add(Y.count>=s.overtimeExceedMax?`今月の残業が${f(m.overtime)}です。${s.monthlyOvertimeLimit}h超えの回数が残っていないため、今月は${s.monthlyOvertimeLimit}hまでです`:`今月の残業が上限の80%を超えました（${f(m.overtime)} / ${s.monthlyOvertimeLimit}h）`,'ot','',Y.count>=s.overtimeExceedMax);
+ if(Y.count>s.overtimeExceedMax)add(`月${s.monthlyOvertimeLimit}h超えが年${s.overtimeExceedMax}回の上限を超えました（${Y.count}回）`,'ot','',1);
+ if(Y.total>s.yearlyOvertimeMax*60)add(`年間の残業が最大${s.yearlyOvertimeMax}hを超えました（${f(Y.total)}）`,'ot','',1);
+ else if(Y.total>yl)add(`年間の残業が${s.yearlyOvertimeLimit}hを超えました（${f(Y.total)}・最大${s.yearlyOvertimeMax}h）`,'ot','',Y.total>=s.yearlyOvertimeMax*48);
+ else if(Y.total>=yl*.8)add(`年間の残業が上限の80%を超えました（${f(Y.total)} / ${s.yearlyOvertimeLimit}h）`,'ot');
  if(D.initialValues.configured){const L=C.computeLeave(D,t),y=C.leaveYearStats(D,t),old=L.buckets[0];
-  if(L.shortage)add(`年休の残高が${lv(L.shortage)}足りません。初期値か記録を確認してください ›`,'leave','',1);
-  if(y.dutyDays<5&&C.addDays(y.next,-90)<=t)add(`年休の年5日取得まであと${C.round(5-y.dutyDays)}日（期限 ${jy(C.addDays(y.next,-1))}） ›`,'leave');
-  if(old.hours>0&&C.addDays(old.expires,-60)<=t)add(`前々年度分の年休 ${lv(old.hours)} が ${jy(old.expires)} に失効します ›`,'leave');}
+  if(L.shortage)add(`年休の残高が${lv(L.shortage)}足りません。初期値か記録を確認してください`,'leave','',1);
+  if(y.dutyDays<5&&C.addDays(y.next,-90)<=t)add(`年休の年5日取得まであと${C.round(5-y.dutyDays)}日（期限 ${jy(C.addDays(y.next,-1))}）`,'leave');
+  if(old.hours>0&&C.addDays(old.expires,-60)<=t)add(`前々年度分の年休 ${lv(old.hours)} が ${jy(old.expires)} に失効します`,'leave');}
  return a.sort((x,y)=>(y.hard||0)-(x.hard||0));}
-const alertBtn=(x,more)=>`<button class="warn ${x.hard?'hard':''}" data-act="${more?'alerts':x.act}" data-v="${more?'':x.v||''}"><span>${more?`<b>お知らせ${more}件</b>　`:''}${x.m}</span></button>`;
-const alertSheet=()=>`<div class="row sp" style="margin-bottom:10px"><h2 style="margin:0">お知らせ</h2><button class="ghost" data-act="close">閉じる</button></div>${alerts(today()).map(x=>alertBtn(x)).join('')}`;
+/* お知らせ1件の行。moreを渡すと、残りも含めた件数を付けて一覧を開く行になります */
+const alertBtn=(x,more)=>`<button class="rowb alert ${x.hard?'hard':''}" data-act="${more?'alerts':x.act}" data-v="${more?'':x.v||''}">${ic('info')}<span>${more?`<b>お知らせ${more}件</b>　`:''}${x.m}</span>${CHEV}</button>`;
+const alertSheet=()=>sheetBar('お知らせ')+group('',alerts(today()).map(x=>alertBtn(x)).join(''));
+/* ホーム：お知らせ、今月の過不足、打刻ボタン、今日の記録 */
 function home(){
  const now=new Date(),t=today(),k=C.activeDate(D,now),r=D.records[k],nm=now.getHours()*60+now.getMinutes()+(k!==t?1440:0),c=C.dayCalc(D,k,nm),m=C.monthSummary(D,t.slice(0,7),t);
  const cat=r?.category||'normal',off=C.isOffCat(cat),wd=C.isWorkday(D,k),oa=r?.awayList.find(a=>a.start&&!a.end),pct=m.target?Math.min(100,m.done/m.target*100):0,rest=m.target-m.done;
- const al=alerts(t),T=(n,v,c='')=>`<div class="${c}"><small>${n}</small>${v}</div>`;
+ const al=alerts(t);
  let btn;
- if(off)btn=`<div class="punch done leave">今日は${cat==='full_leave'?'年休':C.CATS[cat]}です</div>`;
+ if(off)btn=`<div class="punch done">今日は${cat==='full_leave'?'年休':C.CATS[cat]}です</div>`;
  else{const over=h=>`${C.round(h)}時間を超えた分が残業です`,sh=D.settings.standardWorkHours,src=C.swapSource(D,k);
-  const note=C.isHalf(cat)?['leave',`${C.CATS[cat]}の日：${over(sh/2)}`]:cat==='swap_work'?['sub',`振出の日：${over(sh)}`]:src?['sub',`${md(src)}の振休です。打刻すると休出になります`]:!wd?['sub',c.status==='none'||c.status==='partial'?'休日です。打刻すると休出になります':'休出：すべて残業になります']:null;
-  btn=(note?`<p class="${note[0]}" style="text-align:center;font-size:14px">${note[1]}</p>`:'')
-  +(c.status==='working'?'<button class="punch out" data-act="out">退勤</button>':c.status==='done'?'<div class="punch done">お疲れさまでした</div>':'<button class="punch" data-act="in">出勤</button>')
-  +(c.status==='working'?`<button class="awaybtn ${oa?'on':''}" data-act="${oa?'back':'awaystart'}">${oa?`離業から戻る（${oa.start}〜）`:'離業開始'}</button>`:'');}
- return `<div class="row sp"><h1>${md(t)}</h1><button class="badge" data-act="leave">年休残：${lv(C.computeLeave(D,t).total)}</button></div>${al.length?alertBtn(al[0],al.length>1?al.length:0):''}
- <section class="card"><div class="sub">${m.hasHoliday?'通常日':'今月'}の過不足（今日時点）</div><div class="row sp" style="align-items:baseline"><div class="big ${cls(m.balance)}">${C.fmtH(m.balance)}</div><div class="sub" style="text-align:right">${m.hasHoliday?`振出・休出 <b class="${cls(m.holiday)}">${C.fmtH(m.holiday)}</b><br>残業合計 <b>${C.fmtH(m.overtime,false)}</b>`:m.balance?`${C.fmtHM(m.balance)}${m.balance>0?'の残業':'の不足'}`:'過不足なし'}</div></div>
+  const note=C.isHalf(cat)?`${C.CATS[cat]}の日：${over(sh/2)}`:cat==='swap_work'?`振出の日：${over(sh)}`:src?`${md(src)}の振休です。打刻すると休出になります`:!wd?c.status==='none'||c.status==='partial'?'休日です。打刻すると休出になります':'休出：すべて残業になります':'';
+  btn=(note?`<p class="sub" style="text-align:center">${note}</p>`:'')
+  +(c.status==='working'?'<button class="punch" data-act="out">退勤</button>':c.status==='done'?'<div class="punch done">お疲れさまでした</div>':'<button class="punch" data-act="in">出勤</button>')
+  +(c.status==='working'?`<button class="awaybtn" data-act="${oa?'back':'awaystart'}">${oa?`離業から戻る（${oa.start}〜）`:'離業開始'}</button>`:'');}
+ const time=r?.clockIn||r?.clockOut?`${r.clockIn||'—'} 〜 ${r.clockOut||''}`:'—';
+ return `<div class="row sp"><h1>${md(t)}</h1><button class="txt" data-act="leave" aria-label="年休の残りを見る">年休残：${lv(C.computeLeave(D,t).total)}</button></div>
+ ${al.length?`<div class="card list">${alertBtn(al[0],al.length>1?al.length:0)}</div>`:''}
+ <section><h2 class="gh">${m.hasHoliday?'通常日':'今月'}の過不足（今日時点）</h2><div class="card"><div class="row sp" style="align-items:baseline"><div class="big ${cls(m.balance)}">${C.fmtH(m.balance)}</div><div class="sub" style="text-align:right">${m.hasHoliday?`振出・休出 <b class="${cls(m.holiday)}">${C.fmtH(m.holiday)}</b><br>残業合計 <b>${C.fmtH(m.overtime,false)}</b>`:m.balance?`${C.fmtHM(m.balance)}${m.balance>0?'の残業':'の不足'}`:'過不足なし'}</div></div>
  <div class="bar" role="img" aria-label="月目標の${Math.round(pct)}%"><i style="width:${pct}%"></i></div>
- <div class="row sp sub"><span>月目標 ${C.fmtH(m.done,false)} / ${C.fmtH(m.target,false)}</span><span>${rest>0?`残り${C.fmtH(rest,false)}・${m.remainDays}日`:'目標達成'}</span></div></section>
+ <div class="row sp sub"><span>月目標 ${C.fmtH(m.done,false)} / ${C.fmtH(m.target,false)}</span><span>${rest>0?`残り${C.fmtH(rest,false)}・${m.remainDays}日`:'目標達成'}</span></div></div></section>
  ${btn}
- <section class="card"><h2>${k===t?'今日':md(k)+'から勤務中'}</h2>
- <div class="tiles">${T('出勤',r?.clockIn||'—')}${T('退勤',r?.clockOut||'—')}${T('休憩',r&&!off?r.breakMinutes+'分':'—')}${T('離業',c.away?C.fmtHM(c.away):'—',c.away?'away':'')}${T('実労働',C.fmtHM(c.worked))}${T('過不足',c.status==='done'?C.fmtH(c.balance):'—',c.status==='done'?cls(c.balance):'')}</div>
- ${c.coreWarn?'<p class="bad" style="margin:6px 0 0;font-size:13px">⚠ 離業がコアタイムと重なっています</p>':''}
- <button class="w" style="margin-top:10px" data-act="day" data-v="${k}">勤務時間を修正</button></section>`;}
+ <section><h2 class="gh">${k===t?'今日':md(k)+'から勤務中'}</h2><div class="card list"><div class="kv day" style="padding-right:0">${kv('出勤〜退勤',time)}${kv('休憩',r&&!off?r.breakMinutes+'分':'—')}${kv('離業',c.away?C.fmtHM(c.away):'—')}${kv('実労働',C.fmtHM(c.worked))}${kv('過不足',c.status==='done'?C.fmtH(c.balance):'—',c.status==='done'?cls(c.balance):'')}</div>
+ ${rowBtn('勤務時間を修正','day',k,'act')}</div>${c.coreWarn?'<p class="gf bad">離業がコアタイムと重なっています</p>':''}</section>`;}
 
+/* 打刻：出勤・退勤・離業開始・戻りの時刻を記録します */
 function punch(kind){
  const now=new Date(),k=kind==='in'?today():C.activeDate(D,now),t=hhmm(now);
  if(kind==='awaystart'&&D.settings.requireAwayMemo){openMemo(k,t);return;}
@@ -338,16 +558,17 @@ function punch(kind){
   if(kind==='back'&&oa)oa.end=t;},`${{in:'出勤',out:'退勤',awaystart:'離業開始',back:'戻り'}[kind]} ${t}`,true);}
 
 /* ---------- カレンダー ---------- */
+/* カレンダー：月の集計と、日ごとの過不足・勤務区分 */
 function cal(){
  const t=today(),ds=C.datesOf(ym),m=C.monthSummary(D,ym,t);
  const cells=ds.map(x=>{const r=D.records[x],c=C.dayCalc(D,x),wd=C.isWorkday(D,x);
   const src=C.swapSource(D,x),tag=src?'<span class="tag g">振休</span>':!r||r.category==='normal'?'':`<span class="tag ${c.leaveHours?'':'g'}">${{full_leave:'年休',am_half:'午前休',pm_half:'午後休',hourly_leave:`時休${r.hourlyLeaveHours}h`,absence:'欠勤',special:'特休',swap_work:'振出',holiday_work:'休出'}[r.category]}</span>`;
   const v=c.status==='done'&&!(r&&C.isOffCat(r.category)&&!c.balance)?`<span class="${cls(c.balance)}">${C.fmtH(C.round(c.balance/60,1)*60)}</span>`:c.status==='working'?`<span class="${x===t?'':'bad'}">${x===t?'勤務中':'未退勤'}</span>`:'';
-  return `<button class="cell ${wd?'':'off'} ${x===t?'today':''}" data-act="day" data-v="${x}" aria-label="${md(x)}"><b>${+x.slice(8)}</b>${v}${tag}${r?.awayList.length?'<i class="dot" title="離業あり"></i>':''}</button>`;}).join('');
- return `<div class="row sp"><button data-act="ym" data-v="-1" aria-label="前月">‹</button><div class="row"><h1>${+ym.slice(0,4)}年${+ym.slice(5)}月</h1>${ym!==t.slice(0,7)?'<button class="badge" data-act="ym" data-v="0">今月へ</button>':''}</div><button data-act="ym" data-v="1" aria-label="翌月">›</button></div>
+  return `<button class="cell ${wd?'':'off'} ${x===t?'today':''}" data-act="day" data-v="${x}" aria-label="${md(x)}"><b>${+x.slice(8)}</b>${v}${tag}${r?.awayList.length?'<i class="dot"></i>':''}</button>`;}).join('');
+ return `<div class="row sp"><button class="nav" data-act="ym" data-v="-1" aria-label="前月">${ic('left')}</button><div class="row"><h1 style="font-size:22px">${+ym.slice(0,4)}年${+ym.slice(5)}月</h1>${ym!==t.slice(0,7)?'<button class="txt" data-act="ym" data-v="0">今月へ</button>':''}</div><button class="nav" data-act="ym" data-v="1" aria-label="翌月">${ic('right')}</button></div>
  <section class="card slide tiles ${m.hasHoliday?'t4':''}"><div class="${cls(m.balance)}"><small>${m.hasHoliday?'通常日':'過不足'}</small>${C.fmtH(m.balance)}</div>${m.hasHoliday?`<div class="${cls(m.holiday)}"><small>振出・休出</small>${C.fmtH(m.holiday)}</div>`:''}<div><small>${m.hasHoliday?'実働＋年休':'実労働＋年休補填'}</small>${C.fmtH(m.worked+m.credit,false)}</div><div><small>月目標</small>${C.fmtH(m.target,false)}</div></section>
- <div class="cal slide">${[...C.WD].map(w=>`<div class="wd">${w}</div>`).join('')}${'<span></span>'.repeat(C.weekday(ds[0]))}${cells}</div>
- <div class="sub" style="font-size:12px"><i class="dot" style="display:inline-block"></i> 離業あり　日付が赤い日は休日</div>`;}
+ <div class="cal slide">${[...C.WD].map(w=>`<div class="wd">${w}</div>`).join('')}${'<span></span>'.repeat(C.weekday(ds[0]))}${cells}${'<span></span>'.repeat((42-C.weekday(ds[0])-ds.length)%7)}</div>
+ <p class="gf" style="margin:0 16px;width:auto"><i class="dot" style="margin:0 4px 2px 0"></i>離業あり　日付がグレーの日は休日</p>`;}
 
 /* ---------- 日の編集シート ---------- */
 function openDay(date){S={type:'day',date,isNew:!D.records[date],r:clone(D.records[date]||C.newRecord(date,D.settings)),wd:C.baseWorkday(D,date),src:C.swapSource(D,date),dirty:false};if(!S.wd&&S.r.category==='normal'&&S.r.clockIn)S.r.category='holiday_work';drawSheet();}
@@ -367,28 +588,36 @@ function dayInfo(){
  const sh=D.settings.standardWorkHours;
  if(S.src)w.push('振休の日に勤務すると、休出（すべて残業）として計算します');
  else if(C.isHalf(r.category)&&S.wd)w.push(`${C.round(sh/2)}時間を超えた分が残業になります`);
- else if(r.category==='swap_work'){w.push(`${C.round(sh)}時間を超えた分が残業になります。通常日の不足とは相殺しません`);const e=swapError();if(e)w.push('⚠ '+e);else if(!C.baseWorkday(D,r.swapOff))w.push('⚠ 振休の日が休日に設定されています。別の稼働日に変更してください');}
+ else if(r.category==='swap_work'){w.push(`${C.round(sh)}時間を超えた分が残業になります。通常日の不足とは相殺しません`);const e=swapError();if(e)w.push(e);else if(!C.baseWorkday(D,r.swapOff))w.push('振休の日が休日に設定されています。別の稼働日に変更してください');}
  else if(r.category==='holiday_work'||!S.wd&&r.category==='normal'&&r.clockIn)w.push('休出：すべて残業になります。通常日の不足とは相殺しません');
  else if(!S.wd&&r.category!=='normal')w.push('休日のため、この区分は年休の消化や過不足に影響しません');
  if(S.date<D.initialValues.baseDate)w.push(`基準日（${jy(D.initialValues.baseDate)}）より前のため、年休${S.date.slice(0,7)===D.initialValues.baseDate.slice(0,7)?'と過不足':''}の集計に含まれません`);
  if(r.clockIn&&r.clockOut&&r.clockOut<r.clockIn)w.push('退勤は翌日の時刻として計算します');
- if(c.coreWarn)w.push('⚠ 離業がコアタイムと重なっています');
- return `<div class="row sp"><span>実労働 <b>${C.fmtHM(c.worked)}</b></span><span>過不足 <b class="${cls(c.balance)}">${c.status==='done'?C.fmtH(c.balance):'—'}</b></span></div>${w.map(m=>`<div class="sub" style="color:#fde68a">${m}</div>`).join('')}`;}
+ if(c.coreWarn)w.push('離業がコアタイムと重なっています');
+ return `<div class="card list kv">${kv('実労働',C.fmtHM(c.worked))}${kv('過不足',c.status==='done'?C.fmtH(c.balance):'—',c.status==='done'?cls(c.balance):'')}</div>${w.map(m=>`<p class="gf">${m}</p>`).join('')}`;}
+/* 日の編集シート：稼働日/休日、勤務区分、時刻、離業、メモを編集します */
 function daySheet(){
- const r=S.r,off=C.isOffCat(r.category);
- return `<div class="row sp"><h2 style="margin:0">${jy(S.date)}（${C.WD[C.weekday(S.date)]}）</h2><button class="ghost" data-act="close">閉じる</button></div>
- ${S.src?`<div class="sec"><b>${md(S.src)}の振出に対する振休です</b><button class="w" style="margin-top:8px" data-act="swapsrc">振休の日付を変更</button></div>`:`<div class="seg" style="background:var(--bg);margin-top:10px"><button data-act="wd" data-v="1" aria-pressed="${S.wd&&!isHol(r.category)}">稼働日</button><button data-act="wd" data-v="" aria-pressed="${!S.wd||isHol(r.category)}">休日</button></div>`}
- ${S.src&&r.category==='normal'?'':`<div class="chips">${Object.entries(C.CATS).filter(([k])=>k==='hourly_leave'?k===r.category:S.wd||k==='normal'||isHol(k)||k===r.category).map(([k,n])=>`<button data-act="cat" data-v="${k}" aria-pressed="${r.category===k}">${k==='swap_work'?'振出／振休':k==='normal'&&!S.wd?'休み':n}</button>`).join('')}</div>`}
- ${r.category==='swap_work'?`<div class="sec"><label class="f">振出<span>${md(S.date)}</span></label><label class="f">振休<input type="date" data-r="swapOff" value="${r.swapOff||''}"></label></div>`:''}
- ${r.category==='hourly_leave'?`<label class="f">時間休<select data-r="hourlyLeaveHours">${[1,2,3,4,5,6,7].map(h=>`<option ${h===r.hourlyLeaveHours?'selected':''} value="${h}">${h}時間</option>`).join('')}</select></label>`:''}
- ${off?'':`<div class="sec"><label class="f">出勤<span class="row" style="gap:6px"><input type="time" data-r="clockIn" value="${r.clockIn}"><button type="button" data-act="clr" data-v="clockIn" aria-label="出勤時刻を消す" ${r.clockIn?'':'disabled'}>✕</button></span></label><label class="f">退勤<span class="row" style="gap:6px"><input type="time" data-r="clockOut" value="${r.clockOut}"><button type="button" data-act="clr" data-v="clockOut" aria-label="退勤時刻を消す" ${r.clockOut?'':'disabled'}>✕</button></span></label><label class="f">休憩（分）<input type="number" inputmode="numeric" min="0" max="600" data-r="breakMinutes" value="${r.breakMinutes}"></label>
- <button class="ghost" data-act="std">標準の時刻（${D.settings.defaultStartTime}〜${D.settings.defaultEndTime}）を入れる</button></div>
- <div class="sec"><div class="row sp"><b class="away">離業</b><button data-act="awayadd">＋ 追加</button></div>${r.awayList.map((a,i)=>`<div class="awayrow"><div class="row" style="margin-bottom:8px"><input type="time" class="grow" aria-label="離業開始" data-a="${i}.start" value="${a.start}">〜<input type="time" class="grow" aria-label="戻り" data-a="${i}.end" value="${a.end}"><button data-act="awaydel" data-v="${i}" aria-label="この離業を削除">✕</button></div><input class="w" placeholder="メモ${D.settings.requireAwayMemo?'（必須）':''}" aria-label="離業メモ" maxlength="200" data-a="${i}.memo" value="${esc(a.memo)}"></div>`).join('')}</div>`}
- <textarea rows="2" placeholder="メモ" aria-label="メモ" maxlength="1000" data-r="note">${esc(r.note)}</textarea>
- <div class="sec" id="info">${dayInfo()}</div><p class="bad" id="err" role="alert"></p>
- <button class="pri w" data-act="saveday">保存</button>${S.isNew?'':'<button class="ghost w bad" data-act="delday">この日の記録を削除</button>'}`;}
+ const r=S.r,off=C.isOffCat(r.category),hol=!S.wd||isHol(r.category);
+ // 選べる勤務区分。休日には、休み・振出・休出（と現在の区分）だけを出します
+ const cats=Object.entries(C.CATS).filter(([k])=>k==='hourly_leave'?k===r.category:S.wd||k==='normal'||isHol(k)||k===r.category);
+ // 時刻の行。入力済みのときだけ、右の×で消せます
+ const time=(k,name)=>`<label class="f">${name}<span class="row" style="gap:2px"><input type="time" data-r="${k}" value="${r[k]}"><button type="button" class="txt" data-act="clr" data-v="${k}" aria-label="${name}時刻を消す" ${r[k]?'':'disabled'}>${ic('clear')}</button></span></label>`;
+ return sheetBar(`${jy(S.date)}（${C.WD[C.weekday(S.date)]}）`,'saveday','保存')
+ +(S.src?group('',rowBtn('振休の日付を変更','swapsrc'),`${md(S.src)}の振出に対する振休です。`)
+  :`<div class="seg group"><button data-act="wd" data-v="1" aria-pressed="${!hol}">稼働日</button><button data-act="wd" data-v="" aria-pressed="${hol}">休日</button></div>`)
+ +(S.src&&r.category==='normal'?'':group('',`<label class="f">勤務区分<select id="cat">${cats.map(([k,n])=>`<option value="${k}" ${r.category===k?'selected':''}>${k==='swap_work'?'振出／振休':k==='normal'&&!S.wd?'休み':n}</option>`).join('')}</select></label>`
+  +(r.category==='swap_work'?`<div class="f">振出<span style="color:var(--sub)">${md(S.date)}</span></div><label class="f">振休<input type="date" data-r="swapOff" value="${r.swapOff||''}"></label>`:'')
+  +(r.category==='hourly_leave'?`<label class="f">時間休<select data-r="hourlyLeaveHours">${[1,2,3,4,5,6,7].map(h=>`<option ${h===r.hourlyLeaveHours?'selected':''} value="${h}">${h}時間</option>`).join('')}</select></label>`:'')))
+ +(off?'':group('勤務時間',time('clockIn','出勤')+time('clockOut','退勤')
+   +`<label class="f">休憩（分）<input type="number" inputmode="numeric" min="0" max="600" data-r="breakMinutes" value="${r.breakMinutes}"></label>`
+   +rowBtn(`標準の時刻（${D.settings.defaultStartTime}〜${D.settings.defaultEndTime}）を入れる`,'std','','act'))
+  +group('離業',r.awayList.map((a,i)=>`<div style="padding-top:8px;padding-bottom:4px"><div class="row" style="gap:6px"><input type="time" class="grow" aria-label="離業開始" data-a="${i}.start" value="${a.start}">〜<input type="time" class="grow" aria-label="戻り" data-a="${i}.end" value="${a.end}"><button class="txt bad" data-act="awaydel" data-v="${i}" aria-label="この離業を削除">削除</button></div><input class="w" placeholder="メモ${D.settings.requireAwayMemo?'（必須）':''}" aria-label="離業メモ" maxlength="200" data-a="${i}.memo" value="${esc(a.memo)}"></div>`).join('')+rowBtn('離業を追加','awayadd','','act')))
+ +group('',`<textarea rows="2" placeholder="メモ" aria-label="メモ" maxlength="1000" data-r="note">${esc(r.note)}</textarea>`)
+ +`<div class="group" id="info">${dayInfo()}</div>`
+ +(S.isNew?'':group('',rowBtn('この日の記録を削除','delday','','del')));}
+/* 編集した内容を確かめてから保存します */
 function saveDay(){
- const r=S.r,off=C.isOffCat(r.category),bad=m=>{$('#err').textContent=m;$('#err').scrollIntoView({block:'nearest'});};
+ const r=S.r,off=C.isOffCat(r.category),bad=m=>{$('#err').textContent=m;};
  if(off){r.clockIn=r.clockOut='';r.awayList=[];}
  if(r.category==='swap_work'){const e=swapError();if(e)return bad(e);}else delete r.swapOff;
  if(!S.wd&&r.category==='normal'&&r.clockIn)r.category='holiday_work';
@@ -405,26 +634,25 @@ function saveDay(){
  if(commit(()=>{D.dayTypes=x.dayTypes;if(empty)delete D.records[date];else D.records[date]=r;},'保存しました',true))close();}
 
 /* ---------- シート共通 ---------- */
+/* 開いているシートを描き直します。スクロール位置はそのまま保ちます */
 function drawSheet(){
  hideToast();
  const old=$('#sheet .sheet'),top=old?old.scrollTop:0;
- const body={day:daySheet,initial:initialSheet,adjust:adjustSheet,holiday:holidaySheet,erase:eraseSheet,alerts:alertSheet,log:logSheet,memo:()=>`<h2>離業開始 ${S.time}</h2><input class="w" id="memo" placeholder="離業のメモ（必須）" maxlength="200"><p class="bad" id="err" role="alert"></p><div class="row"><button class="grow" data-act="close">キャンセル</button><button class="pri grow" data-act="memook">開始する</button></div>`}[S.type]();
+ const body={day:daySheet,initial:initialSheet,adjust:adjustSheet,holiday:holidaySheet,erase:eraseSheet,alerts:alertSheet,log:logSheet,memo:()=>sheetBar(`離業開始 ${S.time}`,'memook','開始','キャンセル')+group('','<div class="f"><input class="w" id="memo" placeholder="離業のメモ（必須）" maxlength="200"></div>')}[S.type]();
  $('#sheet').innerHTML=`<div class="ov" data-act="backdrop"><div class="sheet" role="dialog" aria-modal="true">${body}</div></div>`;$('#sheet .sheet').scrollTop=top;}
 function close(){S=null;$('#sheet').innerHTML='';}
 async function tryClose(){if(S?.dirty&&!await ask('変更を破棄しますか？','保存していない変更があります。','破棄する',1))return;close();}
 
 /* ---------- 初期値・調整・休日 ---------- */
 const dh=(k,h,n)=>`<label class="f">${n}（日）<input type="number" inputmode="decimal" min="0" step="0.5" id="${k}" value="${C.round(h/D.settings.standardWorkHours)}"></label>`;
-const sign=(id,v,u='h',step='any')=>`<select id="${id}S" aria-label="プラスかマイナスか"><option value="1">＋</option><option value="-1" ${v<0?'selected':''}>−</option></select><input type="number" inputmode="decimal" id="${id}" aria-label="時間" min="0" step="${step}" value="${v===''?'':Math.abs(v)}">${u}`;
+const sign=(id,v,u='h',step='any')=>`<select id="${id}S" aria-label="プラスかマイナスか"><option value="1">＋</option><option value="-1" ${v<0?'selected':''}>−</option></select><input type="number" inputmode="decimal" id="${id}" aria-label="${u==='h'?'時間':'日数'}" placeholder="0" min="0" step="${step}" value="${v===''?'':Math.abs(v)}">${u}`;
 const val=id=>{const e=$('#'+id);return e.value===''?0:Number(e.value);};
-function initialSheet(){const v=D.initialValues;return `<div class="row sp"><h2 style="margin:0">初期値の引き継ぎ</h2><button class="ghost" data-act="close">閉じる</button></div>
- <p class="sub">基準日の朝の時点の値を入力してください。基準日より前の実績は、この値に含まれるものとして計算します。</p>
- <label class="f">基準日<input type="date" id="ibase" value="${v.baseDate}"></label>
- <div class="row sp" style="min-height:52px"><span>基準日の月の<br>ここまでの過不足</span><span class="row" style="gap:4px">${sign('iot',v.previousOvertimeHours)}</span></div>
- <h2 class="sec">今年度の残業（基準日の前の月まで）</h2><p class="sub">${D.settings.overtimeYearStartMonth}月から、基準日の前の月までの実績です。</p><label class="f">残業の合計（h）<input type="number" inputmode="decimal" step="any" min="0" id="iyot" value="${v.yearOvertimeHours}"></label><label class="f">月${D.settings.monthlyOvertimeLimit}h超えの回数<input type="number" inputmode="numeric" min="0" max="12" id="iycnt" value="${v.yearExceedCount}"></label>
- <h2 class="sec leave">年休の残り</h2>${dh('i2',v.twoYearsAgoLeaveHours,'前々年度分')}${dh('i1',v.carriedOverLeaveHours,'前年度分')}${dh('i0',v.currentYearLeaveHours,'今年度分')}
- <h2 class="sec leave">今年度に使った分</h2><label class="f">全休・午前・午後（日）<input type="number" inputmode="decimal" step="0.5" min="0" id="iduty" value="${v.usedObligatoryDaysThisYear}"></label>
- <p class="bad" id="err" role="alert"></p><button class="pri w" data-act="saveinitial">保存</button>`;}
+/* 初期値の引き継ぎ：アプリを使い始める前の実績を入力します */
+function initialSheet(){const v=D.initialValues,g=D.settings;return sheetBar('初期値の引き継ぎ','saveinitial','保存')
+ +group('',`<label class="f">基準日<input type="date" id="ibase" value="${v.baseDate}"></label><div class="f"><span>基準日の月の<br>ここまでの過不足</span><span class="row" style="gap:6px">${sign('iot',v.previousOvertimeHours)}</span></div>`,'基準日の朝の時点の値を入力してください。基準日より前の実績は、この値に含まれるものとして計算します。')
+ +group('今年度の残業（基準日の前の月まで）',`<label class="f">残業の合計（h）<input type="number" inputmode="decimal" step="any" min="0" id="iyot" value="${v.yearOvertimeHours}"></label><label class="f">月${g.monthlyOvertimeLimit}h超えの回数<input type="number" inputmode="numeric" min="0" max="12" id="iycnt" value="${v.yearExceedCount}"></label>`,`${g.overtimeYearStartMonth}月から、基準日の前の月までの実績です。`)
+ +group('年休の残り',dh('i2',v.twoYearsAgoLeaveHours,'前々年度分')+dh('i1',v.carriedOverLeaveHours,'前年度分')+dh('i0',v.currentYearLeaveHours,'今年度分'))
+ +group('今年度に使った年休',`<label class="f">全休・午前・午後（日）<input type="number" inputmode="decimal" step="0.5" min="0" id="iduty" value="${v.usedObligatoryDaysThisYear}"></label>`);}
 function saveInitial(){
  const s=D.settings.standardWorkHours,g=k=>C.round(val(k)*s,4),v={configured:true,baseDate:$('#ibase').value,previousOvertimeHours:C.round(val('iot')*Number($('#iotS').value)),twoYearsAgoLeaveHours:g('i2'),carriedOverLeaveHours:g('i1'),currentYearLeaveHours:g('i0'),usedObligatoryDaysThisYear:val('iduty'),usedHourlyLeaveHoursThisYear:D.initialValues.usedHourlyLeaveHoursThisYear,yearOvertimeHours:C.round(val('iyot')),yearExceedCount:val('iycnt')};
  if(!C.isDate(v.baseDate))return $('#err').textContent='基準日を入力してください';
@@ -436,12 +664,13 @@ function saveInitial(){
  if(commit(()=>{D.initialValues=v;const sum=x=>x.twoYearsAgoLeaveHours+x.carriedOverLeaveHours+x.currentYearLeaveHours;
   if(!o.configured||o.previousOvertimeHours!==v.previousOvertimeHours)log('overtime',v.previousOvertimeHours,'初期値の設定');
   if(!o.configured||sum(o)!==sum(v))log('leave',C.round(sum(v),4),'初期値の設定');},'初期値を保存しました'))close();}
-function adjustSheet(){const a=S.target==='leave';return `<div class="row sp"><h2 style="margin:0">手動調整</h2><button class="ghost" data-act="close">閉じる</button></div>
- <div class="seg" style="background:var(--bg);margin-top:10px"><button data-act="adjt" data-v="overtime" aria-pressed="${!a}">通常日の過不足</button><button data-act="adjt" data-v="leave" aria-pressed="${a}">年休</button></div>
- <label class="f">方法<select id="amode"><option value="add">加減算</option><option value="set">この値に上書き</option></select></label>
- ${a?`<label class="f">対象<select id="abucket">${C.computeLeave(D,today()).buckets.map(b=>`<option value="${b.bucket}" ${b.bucket===0?'selected':''}>${b.label}（${lv(b.hours)}）</option>`).join('')}</select></label>`:`<p class="sub">現在 ${C.fmtH(C.monthSummary(D,today().slice(0,7),today()).balance)}</p>`}
- <div class="row sp" style="min-height:52px"><span>${a?'日数（0.5日単位）':'時間'}</span><span class="row" style="gap:4px">${a?sign('ah','','日','0.5'):sign('ah','')}</span></div>
- <input class="w" id="amemo" placeholder="理由（必須）" maxlength="200"><p class="bad" id="err" role="alert"></p><button class="pri w" data-act="saveadjust">調整する</button>`;}
+/* 手動調整：過不足（時間）か年休（日数）を、理由を付けて直します */
+function adjustSheet(){const a=S.target==='leave';return sheetBar('手動調整','saveadjust','保存')
+ +`<div class="seg group"><button data-act="adjt" data-v="overtime" aria-pressed="${!a}">通常日の過不足</button><button data-act="adjt" data-v="leave" aria-pressed="${a}">年休</button></div>`
+ +group('',`<label class="f">方法<select id="amode"><option value="add">加減算</option><option value="set">この値に上書き</option></select></label>`
+  +(a?`<label class="f">対象<select id="abucket">${C.computeLeave(D,today()).buckets.map(b=>`<option value="${b.bucket}" ${b.bucket===0?'selected':''}>${b.label}（${lv(b.hours)}）</option>`).join('')}</select></label>`:'')
+  +`<div class="f"><span>${a?'日数（0.5日単位）':'時間'}</span><span class="row" style="gap:6px">${a?sign('ah','','日','0.5'):sign('ah','')}</span></div><div class="f"><input class="w" id="amemo" placeholder="理由（必須）" maxlength="200"></div>`,
+  a?'':`現在 ${C.fmtH(C.monthSummary(D,today().slice(0,7),today()).balance)}`);}
 function saveAdjust(){
  const t=today(),a=S.target==='leave',v=val('ah')*Number($('#ahS').value)*(a?D.settings.standardWorkHours:1),set=$('#amode').value==='set',memo=$('#amemo').value.trim(),err=m=>$('#err').textContent=m;
  if($('#ah').value===''||!Number.isFinite(v)||val('ah')<0||Math.abs(v)>9999)return err(a?'日数を入力してください':'時間を入力してください');
@@ -453,8 +682,9 @@ function saveAdjust(){
  const l={id:uid(),date:t,target:S.target,deltaHours:C.round(set?v-cur:v,4),memo};if(a)l.bucket=b;
  if(!l.deltaHours)return err('変更がありません');
  if(commit(()=>D.adjustmentLogs.push(l),'調整しました',true))close();}
-const holidaySheet=()=>`<div class="row sp"><h2 style="margin:0">休日をまとめて設定</h2><button class="ghost" data-act="close">閉じる</button></div><p class="sub">年末年始や夏季休暇など。1日だけならカレンダーの日付からも変更できます。</p>
- <label class="f">開始日<input type="date" id="hf" value="${today()}"></label><label class="f">終了日<input type="date" id="ht" value="${today()}"></label><label class="f">区分<select id="hk"><option value="holiday">休日にする</option><option value="">初期設定に戻す</option></select></label><p class="bad" id="err" role="alert"></p><button class="pri w" data-act="saveholiday">設定する</button>`;
+/* 年末年始などの連休を、期間でまとめて休日にします */
+const holidaySheet=()=>sheetBar('休日をまとめて設定','saveholiday','設定')
+ +group('',`<label class="f">開始日<input type="date" id="hf" value="${today()}"></label><label class="f">終了日<input type="date" id="ht" value="${today()}"></label><label class="f">区分<select id="hk"><option value="holiday">休日にする</option><option value="">初期設定に戻す</option></select></label>`,'年末年始や夏季休暇など。1日だけならカレンダーの日付からも変更できます。');
 function saveHoliday(){const f=$('#hf').value,t=$('#ht').value,k=$('#hk').value;
  if(!C.isDate(f)||!C.isDate(t)||f>t)return $('#err').textContent='開始日と終了日を確認してください';
  if(C.addDays(f,366)<t)return $('#err').textContent='期間は1年以内にしてください';
@@ -463,25 +693,25 @@ function saveHoliday(){const f=$('#hf').value,t=$('#ht').value,k=$('#hk').value;
 /* ---------- 期間を選んで削除 ---------- */
 const eraseKeys=()=>C.isDate(S.from)&&C.isDate(S.to)&&S.from<=S.to?Object.keys(D.records).filter(k=>k>=S.from&&k<=S.to):[];
 const eraseInfo=()=>{const n=eraseKeys().length;return n?`<b>${n}日分</b>の記録を削除します`:'この期間に記録はありません';};
-function eraseSheet(){return `<div class="row sp"><h2 style="margin:0">記録を選んで削除</h2><button class="ghost" data-act="close">閉じる</button></div>
- <p class="sub">選んだ期間の打刻・離業・勤務区分・メモを削除します。振出を削除すると、対になる振休も取り消します。設定、初期値、休日の指定、調整の履歴は残ります。</p>
- <div class="chips"><button data-act="erange" data-v="0">今月</button><button data-act="erange" data-v="-1">先月</button><button data-act="erange" data-v="all">全期間</button></div>
- <div class="sec"><label class="f">開始日<input type="date" data-e="from" value="${S.from}"></label><label class="f">終了日<input type="date" data-e="to" value="${S.to}"></label></div>
- <p id="info">${eraseInfo()}</p><button class="danger w" data-act="erase" ${eraseKeys().length?'':'disabled'}>削除する</button>`;}
+/* 期間を選んで記録を削除するシート */
+function eraseSheet(){return sheetBar('記録を選んで削除')
+ +group('',`<div class="chips"><button data-act="erange" data-v="0">今月</button><button data-act="erange" data-v="-1">先月</button><button data-act="erange" data-v="all">全期間</button></div><label class="f">開始日<input type="date" data-e="from" value="${S.from}"></label><label class="f">終了日<input type="date" data-e="to" value="${S.to}"></label>`,`<span id="info">${eraseInfo()}</span>`)
+ +group('',`<button class="rowb del" data-act="erase" ${eraseKeys().length?'':'disabled'}>削除する</button>`,'選んだ期間の打刻・離業・勤務区分・メモを削除します。振出を削除すると、対になる振休も取り消します。設定、初期値、休日の指定、調整の履歴は残ります。');}
 function eraseRange(v){const ks=Object.keys(D.records).sort(),t=today();
  if(v==='all'){S.from=ks[0]||t;S.to=ks[ks.length-1]||t;}else{const d=C.datesOf(C.addMonths(t.slice(0,7),+v));S.from=d[0];S.to=d[d.length-1];}drawSheet();}
 async function erase(){const ks=eraseKeys();if(!ks.length)return;
  if(await ask('記録を削除しますか？',`${jy(S.from)}〜${jy(S.to)}の${ks.length}日分を削除します。過不足と年休の残りも計算し直します。`,'削除',1)&&commit(()=>{for(const k of ks)delete D.records[k];},`${ks.length}日分を削除しました`,true))close();}
 
 /* ---------- レポート ---------- */
+/* レポート：残業と年休を切り替えて表示します */
 function report(){return `<div class="seg"><button data-act="rep" data-v="ot" aria-pressed="${rep==='ot'}">残業</button><button data-act="rep" data-v="leave" aria-pressed="${rep==='leave'}">年休</button></div>${rep==='ot'?repOt():repLeave()}`;}
 /* 月の軸を共有し、上に年間累計の折れ線、下に月別の棒を描く（桁が違うため目盛りは分ける） */
 function chart(ms,W,H){
  const g=D.settings,R=W-30,bw=R/12,cx=i=>i*bw+bw/2,B=H-22,mid=Math.round(B*.42),
   scale=(hi,lo,t,b)=>v=>t+(hi-v)/(hi-lo)*(b-t),
-  limits=(ls,y,hi)=>ls.filter(l=>l<hi).map(l=>`<line x1="0" x2="${R}" y1="${y(l)}" y2="${y(l)}" stroke="#f87171" stroke-dasharray="4 4"/><text x="${W}" y="${y(l)+3.5}" text-anchor="end" style="fill:#f87171">${l}h</text>`).join(''),
+  limits=(ls,y,hi)=>ls.filter(l=>l<hi).map(l=>`<line x1="0" x2="${R}" y1="${y(l)}" y2="${y(l)}" stroke="var(--bad)" stroke-dasharray="4 4"/><text x="${W}" y="${y(l)+3.5}" text-anchor="end" style="fill:var(--bad)">${l}h</text>`).join(''),
   halo='paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round;fill:var(--tx)',
-  zero=y=>`<line x1="0" x2="${R}" y1="${y(0)}" y2="${y(0)}" stroke="#64748b"/>`;
+  zero=y=>`<line x1="0" x2="${R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)"/>`;
  const pts=ms.map((m,i)=>({i,v:m.cum===null?null:m.cum/60})).filter(p=>p.v!==null),last=pts[pts.length-1],ch=Math.max(10,last?last.v:0)*1.15,yc=scale(ch,0,16,mid);
  /* 実績のない月は点線: 先の月は横ばい、初期値より前の月は初期値の合計まで均等につなぐ */
  const f=pts[0],guides=[];if(!last)guides.push([[0,0],[11,0]]);else{if(f.i>0)guides.push([[0,f.v/(f.i+1)],[f.i,f.v]]);if(last.i<11)guides.push([[last.i,last.v],[11,last.v]]);}
@@ -491,45 +721,56 @@ function chart(ms,W,H){
  ${guides.map(g=>`<polyline points="${g.map(([i,v])=>`${cx(i)},${yc(v)}`).join(' ')}" fill="none" stroke="var(--sub)" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/>`).join('')}
  ${last?`<polyline points="${pts.map(p=>`${cx(p.i)},${yc(p.v)}`).join(' ')}" fill="none" stroke="var(--tx)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${pts.map(p=>`<circle cx="${cx(p.i)}" cy="${yc(p.v)}" r="${p===last?4:2.5}" fill="var(--tx)" stroke="var(--card)" stroke-width="${p===last?2:0}"/>`).join('')}<text x="${cx(last.i)+bw/2}" y="${yc(last.v)-8}" text-anchor="end" style="${halo};font-weight:700">${C.round(last.v,1)}</text>`:''}
  ${limits([g.monthlyOvertimeLimit,g.monthlyOvertimeMax],y,hi)}
- ${ms.map((m,i)=>{const x=i*bw+4;return [up[i],dn[i]].map(v=>{const a=y(Math.max(0,v)),b=y(Math.min(0,v));return m.s.hasData&&v?`<rect x="${x}" width="${bw-8}" y="${a}" height="${Math.max(2,b-a)}" rx="3" fill="var(--${v>0?'plus':'minus'})"/><text x="${cx(i)}" y="${v>0?a-4:b+11}" text-anchor="middle" style="${halo}">${C.round(v,1)}</text>`:'';}).join('')+`<text x="${cx(i)}" y="${H-4}" text-anchor="middle">${+m.ym.slice(5)}月</text>`;}).join('')}
+ ${ms.map((m,i)=>{const x=i*bw+4;return [up[i],dn[i]].map(v=>{const a=y(Math.max(0,v)),b=y(Math.min(0,v));return m.s.hasData&&v?`<rect x="${x}" width="${bw-8}" y="${a}" height="${Math.max(2,b-a)}" rx="3" fill="var(--${v>0?'accent':'sub'})"/><text x="${cx(i)}" y="${v>0?a-4:b+11}" text-anchor="middle" style="${halo}">${C.round(v,1)}</text>`:'';}).join('')+`<text x="${cx(i)}" y="${H-4}" text-anchor="middle">${+m.ym.slice(5)}月</text>`;}).join('')}
  ${zero(y)}</svg>`;}
 /* 表示中の月を含む年度（設定の開始月から12か月） */
 const yearMonths=()=>{const t=today();return C.yearOvertime(D,ym,t).months.map(m=>({...m,s:C.monthSummary(D,m.ym,t)}));};
+/* 残業レポート：年間グラフ、月の内訳、年間の合計、CSV出力 */
 function repOt(){
- const s=C.monthSummary(D,ym,today()),Y=C.yearOvertime(D,ym,today()),g=D.settings,yo=Y.total>g.yearlyOvertimeLimit*60,cap=yo?g.yearlyOvertimeMax:g.yearlyOvertimeLimit,ys=k=>k.replace(/-0?/,'/'),f=v=>C.fmtH(v,false),T=(n,v,c='')=>`<div class="${c}"><small>${n}</small>${v}</div>`;
- return `<section class="card grow1"><div class="row sp"><h2>月別の過不足（h）</h2><span class="sub"><b style="color:var(--tx)">━</b> 累計　<span class="plus">■</span> 残業　<span class="minus">■</span> 不足</span></div><div id="chart"></div></section>
- <section class="card slide"><div class="row sp" style="margin-bottom:8px"><button data-act="ym" data-v="-1" aria-label="前月">‹</button><h2 style="margin:0">${+ym.slice(0,4)}年${+ym.slice(5)}月の内訳</h2><button data-act="ym" data-v="1" aria-label="翌月">›</button></div>
- <div class="tiles t4">${T('通常日',C.fmtH(s.balance),cls(s.balance))}${T('振出・休出',C.fmtH(s.holiday),cls(s.holiday))}${T('残業合計',f(s.overtime))}${T('不足合計',f(-s.deficit))}${T('実労働',f(s.worked))}${T('休出',f(s.holidayWork))}${T('深夜',f(s.night))}${T('離業',f(s.away))}</div><div class="sub" style="font-size:11px;margin-top:6px">深夜（22〜5時）と休出は実労働に含まれます。</div></section>
- <section class="card"><div class="row sp"><h2 style="margin:0">年間の残業</h2><span><b class="${yo?'bad':''}">${f(Y.total)}</b> / ${yo?'最大':''}${cap}h</span></div><div class="bar"><i style="width:${Math.min(100,Y.total/60/cap*100)}%;background:var(--plus)"></i></div><div class="row sp sub" style="font-size:12px"><span>${ys(Y.start)}〜${ys(Y.end)}</span><span>月${g.monthlyOvertimeLimit}h超え <b class="${Y.count>g.overtimeExceedMax?'bad':''}">${Y.count}回</b> / ${g.overtimeExceedMax}回</span></div></section>
- <div class="row"><button class="grow" data-act="csvm">${+ym.slice(5)}月をCSV出力</button><button class="grow" data-act="csva">全期間をCSV出力</button></div>`;}
+ const s=C.monthSummary(D,ym,today()),Y=C.yearOvertime(D,ym,today()),g=D.settings,yo=Y.total>g.yearlyOvertimeLimit*60,cap=yo?g.yearlyOvertimeMax:g.yearlyOvertimeLimit,ys=k=>k.replace(/-0?/,'/'),f=v=>C.fmtH(v,false);
+ return `<section class="grow1"><h2 class="gh"><span>月別の過不足（h）</span><span><i class="sw ln"></i>累計　<i class="sw"></i>残業　<i class="sw mi"></i>不足</span></h2><div class="card"><div id="chart"></div></div></section>
+ <section class="card list slide"><div class="row sp"><button class="nav" data-act="ym" data-v="-1" aria-label="前月">${ic('left')}</button><h2>${+ym.slice(0,4)}年${+ym.slice(5)}月の内訳</h2><button class="nav" data-act="ym" data-v="1" aria-label="翌月">${ic('right')}</button></div>
+ <div class="kv c2" style="padding-right:0">${kv('通常日',C.fmtH(s.balance),cls(s.balance))}${kv('振出・休出',C.fmtH(s.holiday),cls(s.holiday))}${kv('残業合計',f(s.overtime))}${kv('不足合計',f(-s.deficit))}${kv('実労働',f(s.worked))}${kv('うち休出',f(s.holidayWork))}${kv('うち深夜',f(s.night))}${kv('離業',f(s.away))}</div></section>
+ <section><h2 class="gh"><span>年間の残業</span><span>${ys(Y.start)}〜${ys(Y.end)}</span></h2><div class="card"><div class="row sp"><span><b class="${yo?'bad':''}">${f(Y.total)}</b> / ${yo?'最大':''}${cap}h</span><span class="sub">月${g.monthlyOvertimeLimit}h超え <b class="${Y.count>g.overtimeExceedMax?'bad':''}">${Y.count}回</b> / ${g.overtimeExceedMax}回</span></div><div class="bar" style="margin-bottom:2px"><i style="width:${Math.min(100,Y.total/60/cap*100)}%${yo?';background:var(--bad)':''}"></i></div></div></section>
+ <div class="row"><button class="grow plain" data-act="csvm">${+ym.slice(5)}月をCSV出力</button><button class="grow plain" data-act="csva">全期間をCSV出力</button></div>`;}
 /* 履歴（新しい順） */
 const leaveLog=()=>[...C.computeLeave(D,today()).events.map(e=>({...e,k:'年休'})),...D.adjustmentLogs.map(l=>({date:l.date,hours:l.deltaHours,k:l.target==='leave'?'年休':'過不足',label:l.kind==='initial'?l.memo:`調整${l.bucket!==undefined?`（${C.BUCKETS[l.bucket]}）`:''}：${l.memo}`,init:l.kind==='initial'}))].sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0);
 const logHours=e=>`<b class="${e.init?'':cls(e.hours)}">${e.init?'':e.hours>0?'+':''}${e.k==='年休'?lv(e.hours):C.round(e.hours)+'h'}</b>`;
-const logSheet=()=>`<div class="row sp"><h2 style="margin:0">増減・調整の履歴</h2><button class="ghost" data-act="close">閉じる</button></div>${leaveLog().map(e=>`<div class="log row sp"><span class="grow"><span class="sub">${jy(e.date)}・${e.k}</span><br>${esc(e.label)}</span>${logHours(e)}</div>`).join('')}`;
+const logSheet=()=>sheetBar('増減・調整の履歴')+group('',leaveLog().map(e=>`<div class="log row sp"><span class="grow"><span class="sub">${jy(e.date)}・${e.k}</span><br>${esc(e.label)}</span>${logHours(e)}</div>`).join(''));
+/* 年休レポート：年度ごとの残り、年5日の取得義務、履歴 */
 function repLeave(){
- const t=today(),L=C.computeLeave(D,t),y=C.leaveYearStats(D,t),max=L.total||1,col=['#f59e0b','#38bdf8','#4ade80'],ev=leaveLog();
- return `<section class="card tight"><div class="row sp"><h2 style="margin:0">年休の残り</h2><div style="font-size:26px;font-weight:700;line-height:1.2" class="leave">${lv(L.total)}</div></div>${L.shortage?`<div class="bad">残高が${lv(L.shortage)}足りません</div>`:''}<div class="bar">${L.buckets.map((b,i)=>b.hours?`<i style="width:${b.hours/max*100}%;background:${col[i]}"></i>`:'').join('')}</div>
- <dl>${L.buckets.map((b,i)=>`<dt><span style="color:${col[i]}">■</span> ${b.label} <small>${jy(b.expires)}失効</small></dt><dd>${lv(b.hours)}</dd>`).join('')}${L.planned?`<dt>この先の予定</dt><dd>−${lv(L.planned)}</dd>`:''}</dl></section>
- <section class="card"><div class="row sp"><h2 style="margin:0">年5日の取得義務</h2><span><b>${y.dutyDays}日</b> / 5日　<span class="${y.dutyDays>=5?'leave':'plus'}">${y.dutyDays>=5?'達成':`あと${C.round(5-y.dutyDays)}日`}</span></span></div><div class="bar"><i style="width:${Math.min(100,y.dutyDays*20)}%;background:var(--leave)"></i></div><div class="sub" style="font-size:12px">${jy(y.start)}〜${jy(C.addDays(y.next,-1))}・全休・午前・午後が対象</div></section>
- <section class="card hist"><div class="row sp"><h2 style="margin:0">履歴</h2><span><button class="ghost" data-act="adjust" data-v="leave">手動調整</button>${ev.length?`<button class="ghost" data-act="log">すべて見る（${ev.length}）</button>`:''}</span></div><div id="hist" style="flex:1;min-height:0">${ev.slice(0,20).map(e=>`<div class="log row sp"><span class="grow"><span class="sub">${jy(e.date)}</span> ${esc(e.label)}</span>${logHours(e)}</div>`).join('')||'<div class="sub">まだ履歴はありません</div>'}</div></section>`;}
+ const t=today(),L=C.computeLeave(D,t),y=C.leaveYearStats(D,t),max=L.total||1,ev=leaveLog();
+ // 先に使う（先に失効する）年度分ほど、濃い青にします
+ const col=['var(--accent)','var(--accent-2)','var(--accent-3)'];
+ return `<section><h2 class="gh">年休の残り</h2><div class="card list"><div style="padding-top:10px;padding-bottom:4px"><div class="big s">${lv(L.total)}</div>${L.shortage?`<div class="bad sub">残高が${lv(L.shortage)}足りません</div>`:''}<div class="bar">${L.buckets.map((b,i)=>b.hours?`<i style="width:${b.hours/max*100}%;background:${col[i]}"></i>`:'').join('')}</div></div>
+ <div class="kv" style="padding-right:0">${L.buckets.map((b,i)=>kv(`<i class="sw" style="background:${col[i]}"></i>${b.label} <small class="sub">${jy(b.expires)}失効</small>`,lv(b.hours))).join('')}${L.planned?kv('この先の予定',`−${lv(L.planned)}`):''}</div></div></section>
+ <section><h2 class="gh"><span>年5日の取得義務</span><span>${jy(y.start)}〜${jy(C.addDays(y.next,-1))}</span></h2><div class="card"><div class="row sp"><span><b>${y.dutyDays}日</b> / 5日</span><span class="sub">${y.dutyDays>=5?'達成':`あと${C.round(5-y.dutyDays)}日`}</span></div><div class="bar" style="margin-bottom:2px"><i style="width:${Math.min(100,y.dutyDays*20)}%"></i></div></div><p class="gf">全休・午前・午後が対象です。</p></section>
+ <section class="hist"><h2 class="gh"><span>履歴</span><span><button class="txt" data-act="adjust" data-v="leave">手動調整</button>${ev.length?`<button class="txt" data-act="log">すべて見る（${ev.length}）</button>`:''}</span></h2><div id="hist"><div class="card list">${ev.slice(0,20).map(e=>`<div class="log row sp"><span class="grow"><span class="sub">${jy(e.date)}</span> ${esc(e.label)}</span>${logHours(e)}</div>`).join('')||'<div class="log sub">まだ履歴はありません</div>'}</div></div></section>`;}
 /* 実際の空き高さに合わせてグラフを描き、履歴は入る件数だけ残す */
 function fitReport(){
  const c=$('#chart'),h=$('#hist');
  if(c)c.innerHTML=chart(yearMonths(),Math.max(280,c.clientWidth),Math.max(110,c.clientHeight));
- if(h){const end=h.getBoundingClientRect().bottom+1;while(h.lastElementChild&&h.lastElementChild.getBoundingClientRect().bottom>end)h.lastElementChild.remove();}}
+ if(h){const end=h.getBoundingClientRect().bottom+1,list=h.firstElementChild;while(list.lastElementChild&&list.lastElementChild.getBoundingClientRect().bottom>end)list.lastElementChild.remove();}}
 
 /* ---------- 設定 ---------- */
+/* 設定：変更すると、その場で保存します */
 function set(){
  const s=D.settings,n=(k,l,min,max,step=1)=>`<label class="f">${l}<input type="number" inputmode="decimal" data-s="${k}" min="${min}" max="${max}" step="${step}" value="${s[k]}"></label>`,tm=(k,l)=>`<label class="f">${l}<input type="time" data-s="${k}" value="${s[k]}"></label>`,ck=(k,l)=>`<label class="f">${l}<input type="checkbox" data-s="${k}" ${s[k]?'checked':''}></label>`,[gm,gd]=s.annualLeaveGrantMonthDay.split('-').map(Number),op=(a,v)=>Array.from({length:a},(_,i)=>`<option ${i+1===v?'selected':''}>${i+1}</option>`).join('');
- return `<h1 style="margin-bottom:12px">設定</h1>
- <section class="card"><h2>勤務（フレックスタイム）</h2>${n('standardWorkHours','1日の標準労働時間（h）',1,24,.25)}${tm('defaultStartTime','標準の始業（入力補助）')}${tm('defaultEndTime','標準の終業（入力補助）')}${ck('coreTimeEnabled','コアタイム')}${s.coreTimeEnabled?tm('coreTimeStart','コアタイム開始')+tm('coreTimeEnd','コアタイム終了'):''}</section>
- <section class="card"><h2>残業の上限</h2>${n('monthlyOvertimeLimit','月の上限（h）',1,744)}${n('monthlyOvertimeMax','上限超え時の月の最大（h）',1,744)}${n('overtimeExceedMax','上限超えの回数（年）',0,12)}${n('yearlyOvertimeLimit','年間の上限（h）',1,8784)}${n('yearlyOvertimeMax','上限超え時の年間の最大（h）',1,8784)}${n('overtimeYearStartMonth','年間の集計を始める月',1,12)}</section>
- <section class="card"><h2>休日</h2><div class="sub" style="margin-bottom:8px">毎週の休日</div><div class="chips">${[...C.WD].map((w,i)=>`<button data-act="weekly" data-v="${i}" aria-pressed="${s.weeklyHolidays.includes(i)}">${w}</button>`).join('')}</div><p class="sub">祝日は稼働日として扱います。</p><button class="w" data-act="holiday">休日をまとめて設定</button></section>
- <section class="card"><h2>休憩・離業</h2>${n('defaultBreakMinutes','標準の休憩（分）',0,600)}${ck('requireAwayMemo','離業のメモを必須にする')}</section>
- <section class="card"><h2>年休</h2><div class="row sp" style="min-height:48px"><span>毎年の付与日</span><span class="row" style="gap:4px"><select id="gm" aria-label="付与月">${op(12,gm)}</select>月<select id="gd" aria-label="付与日">${op(31,gd)}</select>日</span></div>${n('annualLeaveGrantDays','毎年の付与日数',0,60,.5)}<p class="sub" style="margin-bottom:0">付与から3年間有効。付与日に自動で加算します。</p></section>
- <section class="card"><h2>初期値と調整</h2><p class="sub">基準日 ${jy(D.initialValues.baseDate)}</p><div class="row"><button class="grow" data-act="initial">初期値の引き継ぎ</button><button class="grow" data-act="adjust" data-v="overtime">手動調整</button></div></section>
- <section class="card"><h2>データ</h2><p class="sub">記録はこの端末だけに保存されます。機種変更や万一に備えて、定期的にバックアップしてください。</p><div class="row" style="margin-bottom:10px"><button class="grow" data-act="export">バックアップ保存</button><button class="grow" data-act="import">バックアップ読込</button></div><button class="w" data-act="csva" style="margin-bottom:10px">CSV一括出力</button><div class="row"><button class="grow danger" data-act="erasesheet">記録を選んで削除</button><button class="grow danger" data-act="reset">すべて初期化</button></div><input type="file" id="file" accept=".json,application/json" hidden></section>`;}
+ // 外観の3択。選んでいる行にだけチェックを付けます
+ const look=[['auto','端末に合わせる'],['light','ライト'],['dark','ダーク']].map(([v,l])=>`<button class="rowb" data-act="theme" data-v="${v}" aria-pressed="${Theme.get()===v}">${l}${Theme.get()===v?ic('check'):''}</button>`).join('');
+ return `<h1 style="font-size:32px;margin-bottom:16px">設定</h1>`
+ +group('外観',look)
+ +group('勤務（フレックスタイム）',n('standardWorkHours','1日の標準労働時間（h）',1,24,.25)+tm('defaultStartTime','標準の始業（入力補助）')+tm('defaultEndTime','標準の終業（入力補助）')+ck('coreTimeEnabled','コアタイム')+(s.coreTimeEnabled?tm('coreTimeStart','コアタイム開始')+tm('coreTimeEnd','コアタイム終了'):''))
+ +group('残業の上限',n('monthlyOvertimeLimit','月の上限（h）',1,744)+n('monthlyOvertimeMax','上限超え時の月の最大（h）',1,744)+n('overtimeExceedMax','上限超えの回数（年）',0,12)+n('yearlyOvertimeLimit','年間の上限（h）',1,8784)+n('yearlyOvertimeMax','上限超え時の年間の最大（h）',1,8784)+n('overtimeYearStartMonth','年間の集計を始める月',1,12))
+ +group('毎週の休日',`<div class="chips">${[...C.WD].map((w,i)=>`<button data-act="weekly" data-v="${i}" aria-pressed="${s.weeklyHolidays.includes(i)}">${w}</button>`).join('')}</div>`+rowBtn('休日をまとめて設定','holiday'),'祝日は稼働日として扱います。')
+ +group('休憩・離業',n('defaultBreakMinutes','標準の休憩（分）',0,600)+ck('requireAwayMemo','離業のメモを必須にする'))
+ +group('年休',`<div class="f"><span>毎年の付与日</span><span class="row" style="gap:6px"><select id="gm" aria-label="付与月">${op(12,gm)}</select>月<select id="gd" aria-label="付与日">${op(31,gd)}</select>日</span></div>`+n('annualLeaveGrantDays','毎年の付与日数',0,60,.5),'付与から3年間有効。付与日に自動で加算します。')
+ +group('初期値と調整',rowBtn('初期値の引き継ぎ','initial')+rowBtn('手動調整','adjust','overtime'),`基準日 ${jy(D.initialValues.baseDate)}`)
+ +group('データ',rowBtn('バックアップ保存','export','','act')+rowBtn('バックアップ読込','import','','act')+rowBtn('CSV一括出力','csva','','act'),'記録はこの端末だけに保存されます。機種変更や万一に備えて、定期的にバックアップしてください。')
+ +group('',rowBtn('記録を選んで削除','erasesheet','','del')+rowBtn('すべて初期化','reset','','del'))
+ +'<input type="file" id="file" accept=".json,application/json" hidden>';}
 
+/* ファイルを書き出します。iPhoneでは共有シート、パソコンではダウンロードになります */
 async function download(name,text,type){
  const file=new File([text],name,{type});
  if(navigator.maxTouchPoints>0&&navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return;}catch(e){if(e.name==='AbortError')return;}}
@@ -539,7 +780,10 @@ async function importFile(f){let x;try{x=C.normalize(JSON.parse(await f.text()),
  if(await ask('バックアップを読み込みますか？',`現在のデータは、ファイルの内容（記録${Object.keys(x.records).length}日分）に置き換わります。`,'置き換える',1)){loadError=false;commit(()=>{D=x;},'読み込みました',true);}}
 
 /* ---------- 操作 ---------- */
+/* ボタンの data-act と、押したときの処理の対応表 */
 const ACT={
+ /* 外観を切り替えます。選択はこの端末に保存します */
+ theme:v=>{const ok=Theme.set(v);render();if(!ok)toast('外観の設定を保存できませんでした');},
  alerts:()=>{S={type:'alerts'};drawSheet();},log:()=>{S={type:'log'};drawSheet();},
  tab:v=>{hideToast();if(S)close();tab=v;if(v!=='report')ym=today().slice(0,7);render();$('#main').scrollTop=0;},leave:()=>{if(S)close();tab='report';rep='leave';render();$('#main').scrollTop=0;},
  ot:()=>{if(S)close();tab='report';rep='ot';ym=today().slice(0,7);render();},
@@ -557,7 +801,7 @@ const ACT={
  weekly:v=>commit(()=>{const w=D.settings.weeklyHolidays,i=w.indexOf(+v);i<0?w.push(+v):w.splice(i,1);}),
  csvm:()=>csv(ym+'-01',ym+'-31',ym),csva:()=>csv('0000','9999','all'),export:()=>download(`myzangyo-backup-${today()}.json`,JSON.stringify(D,null,2),'application/json'),import:()=>$('#file').click(),
  erasesheet:()=>{S={type:'erase'};eraseRange('0');},erange:eraseRange,erase,
- reset:async()=>{if(await ask('データを初期化しますか？','すべての記録と設定を削除します。先にバックアップを保存することをおすすめします。','初期化する',1))commit(()=>{D=C.defaults(today());},'初期化しました',true);}};
+ reset:async()=>{if(await ask('データを初期化しますか？','すべての記録と設定を削除します（外観の設定は残ります）。先にバックアップを保存することをおすすめします。','初期化する',1))commit(()=>{D=C.defaults(today());},'初期化しました',true);}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;if(b.dataset.act==='backdrop'){if(e.target===b)tryClose();return;}ACT[b.dataset.act](b.dataset.v);});
 /* 左右スワイプで月を切り替える（左へ=翌月、右へ=前月） */
 const slides=()=>[...document.querySelectorAll('#main .slide')],still=()=>matchMedia('(prefers-reduced-motion:reduce)').matches,EASE={duration:260,easing:'cubic-bezier(.2,.8,.2,1)'};
@@ -586,12 +830,13 @@ $('#main').addEventListener('touchend',e=>{if(!sw)return;const t=e.changedTouche
  if(e.cancelable)e.preventDefault();hideToast();moveMonth(C.addMonths(ym,dx<0?1:-1),on&&!still()?dx:0);},{passive:false});
 document.addEventListener('input',e=>{const t=e.target;if(!S)return;
  if(S.type==='erase'){S[t.dataset.e]=t.value;$('#info').innerHTML=eraseInfo();$('[data-act=erase]').disabled=!eraseKeys().length;return;}
- S.dirty=true;if(S.type!=='day')return;
+ S.dirty=true;$('#err').textContent='';if(S.type!=='day')return; // 入力し直したら、前のエラーは消します
  if(t.dataset.r){const k=t.dataset.r;S.r[k]=k==='breakMinutes'?(t.value===''?NaN:Math.round(+t.value)):k==='hourlyLeaveHours'?+t.value:t.value;}
  else if(t.dataset.a){const [i,k]=t.dataset.a.split('.');S.r.awayList[i][k]=t.value;}
  const x=t.parentElement.querySelector('[data-act=clr]');if(x)x.disabled=!t.value;
  $('#info').innerHTML=dayInfo();});
 document.addEventListener('change',e=>{const t=e.target;
+ if(t.id==='cat'){ACT.cat(t.value);return;} // 勤務区分を選んだら、必要な入力欄に切り替えます
  if(t.id==='file'){const f=t.files[0];t.value='';if(f)importFile(f);return;}
  if(t.id==='gm'||t.id==='gd'){const v=[$('#gm').value,$('#gd').value].map(x=>x.padStart(2,'0')).join('-');if(!C.isDate('2023-'+v)){toast('その日付は設定できません');render();return;}commit(()=>{D.settings.annualLeaveGrantMonthDay=v;},'保存しました');return;}
  const k=t.dataset.s;if(!k)return;let v=t.type==='checkbox'?t.checked:t.type==='number'?Number(t.value):t.value;
@@ -605,7 +850,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S&&!$('#dialog').in
 const tick=()=>{if(tab==='home'&&!document.hidden&&!S)render();};
 addEventListener('resize',()=>{if(tab!=='set')render();});
 setInterval(tick,30000);document.addEventListener('visibilitychange',tick);
-addEventListener('storage',e=>{if(e.key===KEY){hideToast();load();if(!S)render();}});
+/* 別のタブで変更されたときも、同じ内容にそろえます */
+addEventListener('storage',e=>{if(e.key===Theme.KEY){Theme.reload();if(!S)render();}if(e.key===KEY){hideToast();load();if(!S)render();}});
 
 load();render();
 navigator.storage?.persist?.().catch(()=>{});

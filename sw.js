@@ -1,10 +1,13 @@
 /* キャッシュから即座に表示し、裏で最新版を取得して次回の起動に反映する */
-const PREFIX = 'myzangyo-', CACHE = PREFIX + 'v1';
+/* アイコンを差し替えたときは番号（v2）を上げます。古いキャッシュは下のactivateで消えます */
+const PREFIX = 'myzangyo-', CACHE = PREFIX + 'v2';
 const ASSETS = ['./', 'index.html', 'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
+/* 最初に必要なファイルを保存します。cache:'reload' で、ブラウザに残った古い画像を使わないようにします */
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(a => new Request(a, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
+/* 古い番号のキャッシュを片付けます（勤務の記録はlocalStorageにあり、消えません） */
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
     .then(ks => Promise.all(ks.filter(k => k.startsWith(PREFIX) && k !== CACHE).map(k => caches.delete(k))))
