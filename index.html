@@ -20,7 +20,7 @@
 html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:16px/1.5 -apple-system,"Hiragino Sans",sans-serif;-webkit-text-size-adjust:100%;overflow:hidden}
 body{display:flex;flex-direction:column;height:100dvh;font-variant-numeric:tabular-nums}
 main{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:calc(env(safe-area-inset-top) + 14px) calc(env(safe-area-inset-right) + 16px) 24px calc(env(safe-area-inset-left) + 16px)}
-main>*{max-width:560px;margin-left:auto;margin-right:auto}
+main>*{max-width:560px;margin-left:auto;margin-right:auto}main>button{display:block}
 nav{display:flex;background:var(--card);border-top:1px solid var(--line);padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 nav button{flex:1;background:none;color:var(--sub);font-size:11px;padding:8px 0 6px;min-height:52px;border-radius:0;display:flex;flex-direction:column;align-items:center;gap:2px}
 nav button[aria-current]{color:var(--tx);font-weight:600}
@@ -340,7 +340,7 @@ function saveDay(){
 function drawSheet(){
  hideToast();
  const old=$('#sheet .sheet'),top=old?old.scrollTop:0;
- const body={day:daySheet,initial:initialSheet,adjust:adjustSheet,holiday:holidaySheet,memo:()=>`<h2>離業開始 ${S.time}</h2><input class="w" id="memo" placeholder="離業のメモ（必須）" maxlength="200"><p class="bad" id="err" role="alert"></p><div class="row"><button class="grow" data-act="close">キャンセル</button><button class="pri grow" data-act="memook">開始する</button></div>`}[S.type]();
+ const body={day:daySheet,initial:initialSheet,adjust:adjustSheet,holiday:holidaySheet,erase:eraseSheet,memo:()=>`<h2>離業開始 ${S.time}</h2><input class="w" id="memo" placeholder="離業のメモ（必須）" maxlength="200"><p class="bad" id="err" role="alert"></p><div class="row"><button class="grow" data-act="close">キャンセル</button><button class="pri grow" data-act="memook">開始する</button></div>`}[S.type]();
  $('#sheet').innerHTML=`<div class="ov" data-act="backdrop"><div class="sheet" role="dialog" aria-modal="true">${body}</div></div>`;$('#sheet .sheet').scrollTop=top;}
 function close(){S=null;$('#sheet').innerHTML='';}
 async function tryClose(){if(S?.dirty&&!await ask('変更を破棄しますか？','保存していない変更があります。','破棄する',1))return;close();}
@@ -388,6 +388,19 @@ function saveHoliday(){const f=$('#hf').value,t=$('#ht').value,k=$('#hk').value;
  if(C.addDays(f,366)<t)return $('#err').textContent='期間は1年以内にしてください';
  if(commit(()=>{for(let x=f;x<=t;x=C.addDays(x,1)){if(k&&defWd(x))D.dayTypes[x]=k;else delete D.dayTypes[x];}},'休日を設定しました',true))close();}
 
+/* ---------- 期間を選んで削除 ---------- */
+const eraseKeys=()=>C.isDate(S.from)&&C.isDate(S.to)&&S.from<=S.to?Object.keys(D.records).filter(k=>k>=S.from&&k<=S.to):[];
+const eraseInfo=()=>{const n=eraseKeys().length;return n?`<b>${n}日分</b>の記録を削除します`:'この期間に記録はありません';};
+function eraseSheet(){return `<div class="row sp"><h2 style="margin:0">記録を選んで削除</h2><button class="ghost" data-act="close">閉じる</button></div>
+ <p class="sub">選んだ期間の打刻・離業・勤務区分・メモを削除します。設定、初期値、休日の指定、調整の履歴は残ります。</p>
+ <div class="chips"><button data-act="erange" data-v="0">今月</button><button data-act="erange" data-v="-1">先月</button><button data-act="erange" data-v="all">全期間</button></div>
+ <div class="sec"><label class="f">開始日<input type="date" data-e="from" value="${S.from}"></label><label class="f">終了日<input type="date" data-e="to" value="${S.to}"></label></div>
+ <p id="info">${eraseInfo()}</p><button class="danger w" data-act="erase" ${eraseKeys().length?'':'disabled'}>削除する</button>`;}
+function eraseRange(v){const ks=Object.keys(D.records).sort(),t=today();
+ if(v==='all'){S.from=ks[0]||t;S.to=ks[ks.length-1]||t;}else{const d=C.datesOf(C.addMonths(t.slice(0,7),+v));S.from=d[0];S.to=d[d.length-1];}drawSheet();}
+async function erase(){const ks=eraseKeys();if(!ks.length)return;
+ if(await ask('記録を削除しますか？',`${jy(S.from)}〜${jy(S.to)}の${ks.length}日分を削除します。過不足と年休の残りも計算し直します。`,'削除',1)&&commit(()=>{for(const k of ks)delete D.records[k];},`${ks.length}日分を削除しました`,true))close();}
+
 /* ---------- レポート ---------- */
 function report(){return `<h1 style="margin-bottom:12px">レポート</h1><div class="seg"><button data-act="rep" data-v="ot" aria-pressed="${rep==='ot'}">残業</button><button data-act="rep" data-v="leave" aria-pressed="${rep==='leave'}">年休</button></div>${rep==='ot'?repOt():repLeave()}`;}
 function chart(ms){
@@ -419,7 +432,7 @@ function set(){
  <section class="card"><h2>休憩・離業</h2>${n('defaultBreakMinutes','標準の休憩（分）',0,600)}${ck('requireAwayMemo','離業のメモを必須にする')}</section>
  <section class="card"><h2>年休</h2><div class="row sp" style="min-height:48px"><span>毎年の付与日</span><span class="row" style="gap:4px"><select id="gm" aria-label="付与月">${op(12,gm)}</select>月<select id="gd" aria-label="付与日">${op(31,gd)}</select>日</span></div>${n('annualLeaveGrantDays','毎年の付与日数',0,60,.5)}${n('hourlyLeaveMaxDays','時間休の上限（日分）',0,60)}<p class="sub" style="margin-bottom:0">付与から3年間有効。付与日に自動で加算します。</p></section>
  <section class="card"><h2>初期値と調整</h2><p class="sub">基準日 ${jy(D.initialValues.baseDate)}</p><div class="row"><button class="grow" data-act="initial">初期値の引き継ぎ</button><button class="grow" data-act="adjust" data-v="overtime">手動調整</button></div></section>
- <section class="card"><h2>データ</h2><p class="sub">記録はこの端末だけに保存されます。機種変更や万一に備えて、定期的にバックアップしてください。</p><div class="row" style="margin-bottom:10px"><button class="grow" data-act="export">バックアップ保存</button><button class="grow" data-act="import">バックアップ読込</button></div><button class="w" data-act="csva" style="margin-bottom:10px">CSV一括出力</button><button class="w danger" data-act="reset">データを初期化</button><input type="file" id="file" accept=".json,application/json" hidden></section>`;}
+ <section class="card"><h2>データ</h2><p class="sub">記録はこの端末だけに保存されます。機種変更や万一に備えて、定期的にバックアップしてください。</p><div class="row" style="margin-bottom:10px"><button class="grow" data-act="export">バックアップ保存</button><button class="grow" data-act="import">バックアップ読込</button></div><button class="w" data-act="csva" style="margin-bottom:10px">CSV一括出力</button><div class="row"><button class="grow danger" data-act="erasesheet">記録を選んで削除</button><button class="grow danger" data-act="reset">すべて初期化</button></div><input type="file" id="file" accept=".json,application/json" hidden></section>`;}
 
 async function download(name,text,type){
  const file=new File([text],name,{type});
@@ -444,9 +457,12 @@ const ACT={
  initial:()=>{S={type:'initial'};drawSheet();},saveinitial:saveInitial,adjust:v=>{S={type:'adjust',target:v};drawSheet();},adjt:v=>{S.target=v;drawSheet();},saveadjust:saveAdjust,holiday:()=>{S={type:'holiday'};drawSheet();},saveholiday:saveHoliday,
  weekly:v=>commit(()=>{const w=D.settings.weeklyHolidays,i=w.indexOf(+v);i<0?w.push(+v):w.splice(i,1);}),
  csvm:()=>csv(ym+'-01',ym+'-31',ym),csva:()=>csv('0000','9999','all'),export:()=>download(`myzangyo-backup-${today()}.json`,JSON.stringify(D,null,2),'application/json'),import:()=>$('#file').click(),
+ erasesheet:()=>{S={type:'erase'};eraseRange('0');},erange:eraseRange,erase,
  reset:async()=>{if(await ask('データを初期化しますか？','すべての記録と設定を削除します。先にバックアップを保存することをおすすめします。','初期化する',1))commit(()=>{D=C.defaults(today());},'初期化しました',true);}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;if(b.dataset.act==='backdrop'){if(e.target===b)tryClose();return;}ACT[b.dataset.act](b.dataset.v);});
-document.addEventListener('input',e=>{const t=e.target;if(!S)return;S.dirty=true;if(S.type!=='day')return;
+document.addEventListener('input',e=>{const t=e.target;if(!S)return;
+ if(S.type==='erase'){S[t.dataset.e]=t.value;$('#info').innerHTML=eraseInfo();$('[data-act=erase]').disabled=!eraseKeys().length;return;}
+ S.dirty=true;if(S.type!=='day')return;
  if(t.dataset.r){const k=t.dataset.r;S.r[k]=k==='breakMinutes'?(t.value===''?NaN:Math.round(+t.value)):k==='hourlyLeaveHours'?+t.value:t.value;}
  else if(t.dataset.a){const [i,k]=t.dataset.a.split('.');S.r.awayList[i][k]=t.value;}
  const x=t.parentElement.querySelector('[data-act=clr]');if(x)x.disabled=!t.value;
