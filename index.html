@@ -214,11 +214,12 @@ main.fit>.cal{flex:1 0 auto}
 .grow1{flex:1 0 170px!important;display:flex;flex-direction:column;min-height:0;max-height:400px}
 .grow1 .card{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 12px}
 #chart,#lchart{flex:1;min-height:0}#chart svg,#lchart svg{display:block}#chart text,#lchart text{fill:var(--sub);font-size:10px}
-/* 年休グラフ：見出しの行に年の切り替えを置きます。履歴よりも優先して高さを割り当てます */
-.grow1.lvc{flex:4 0 165px!important}.lvc .row{gap:0;margin-left:-16px}.lvc h2{font-size:13px;font-weight:400}
-.lvc .nav{min-width:36px;min-height:36px;margin:-8px 0}.nav:disabled{opacity:.25}
+/* 年休グラフ：見出しの行に年の切り替えを置きます。
+   高さ（--ot-h）は残業グラフと同じ値をJavaScriptで入れます。入りきらないときだけ、150pxまで縮みます */
+.grow1.lvc{flex:0 1 var(--ot-h,280px)!important;min-height:150px}.lvc .row{gap:0;margin-left:-16px}.lvc h2{font-size:13px;font-weight:400}
+.lvc .nav{min-width:36px;min-height:36px;margin:-9px 0}.nav:disabled{opacity:.25}
 /* 履歴：残った高さに入る件数だけ表示します */
-.hist{flex:1 0 96px!important;min-height:0;display:flex;flex-direction:column}
+.hist{flex:1 0 26px!important;min-height:0;display:flex;flex-direction:column}
 .hist .card{flex:0 1 auto;min-height:0;overflow:hidden}
 #hist{flex:1;min-height:0;overflow:hidden}
 .log{font-size:14px;padding:8px 16px 8px 0;min-height:40px}
@@ -232,8 +233,6 @@ main.fit>.cal{flex:1 0 auto}
    ============================================================ */
 @media (min-height:880px){:root{--row:44px}}
 @media (max-height:800px){:root{--row:33px}}
-/* 背の低い画面（iPhone SEなど）の年休レポート：履歴は見出しと「すべて見る」だけにして、グラフを優先します */
-@media (max-height:700px){.grow1.lvc{flex-basis:150px!important}.hist{flex-basis:26px!important}}
 @media (max-height:770px){
   :root{--row:32px}
   main.fit{gap:8px;padding-top:calc(env(safe-area-inset-top) + 6px);padding-bottom:8px}
@@ -772,36 +771,44 @@ const shownLeaveYear=()=>{const now=+today().slice(0,4);return Math.min(now,Math
 /* 年休グラフ：月別の取得日数（棒）に、1月からの累計（折れ線）を重ねて描きます。
    どちらも単位は「日」なので、同じ目盛りを使います */
 function leaveChart(ms,W,H){
+ // 年の途中に基準日がある年は、その前の分を含まないことを左上に添えます
+ const b=D.initialValues.baseDate,note=b.slice(0,4)===ms[0].ym.slice(0,4)&&b.slice(5)!=='01-01'?`<text x="0" y="9">基準日（${jy(b)}）より前は含みません</text>`:'';
  const R=W-24,bw=R/12,cx=i=>i*bw+bw/2,B=H-34,pts=ms.map((m,i)=>({i,v:m.cum})).filter(p=>p.v!==null),last=pts[pts.length-1];
  // 目盛りの上限は、累計が収まる5の倍数（最低5日）
- const top=Math.max(5,Math.ceil((last?last.v:0)/5)*5),y=v=>14+(top-v)/top*(B-14),step=top>10?10:5;
+ const top=Math.max(5,Math.ceil((last?last.v:0)/5)*5),t0=note?30:14,y=v=>t0+(top-v)/top*(B-t0),step=top>10?10:5;
  const grid=[];for(let v=0;v<=top;v+=step)grid.push(v);
  const halo='paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round;fill:var(--tx);font-weight:700';
  const line=(ps,o)=>`<polyline points="${ps.map(([i,v])=>`${cx(i)},${y(v)}`).join(' ')}" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" ${o}/>`;
- return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="年間累計 ${last?last.v:0}日。月別の取得日数 ${ms.filter(m=>m.days).map(m=>`${+m.ym.slice(5)}月 ${m.days}日`).join('、')||'なし'}">
+ return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="年間累計 ${last?last.v:0}日。月別の取得日数 ${ms.filter(m=>m.days).map(m=>`${+m.ym.slice(5)}月 ${m.days}日`).join('、')||'なし'}">${note}
  ${grid.map(v=>`<line x1="0" x2="${R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${W}" y="${y(v)+3.5}" text-anchor="end">${v}</text>`).join('')}
  ${ms.map((m,i)=>(m.days?`<rect x="${i*bw+4}" width="${bw-8}" y="${y(m.days)}" height="${B-y(m.days)}" rx="3" fill="var(--accent)"/><text x="${cx(i)}" y="${B+13}" text-anchor="middle" style="fill:var(--tx);font-weight:600">${m.days}</text>`:'')+`<text x="${cx(i)}" y="${H-4}" text-anchor="middle">${i+1}月</text>`).join('')}
  ${/* 先の月は、12月まで点線を横ばいで伸ばします */last&&last.i<11?line([[last.i,last.v],[11,last.v]],'stroke="var(--sub)" stroke-dasharray="2 5"'):''}
  ${last?line(pts.map(p=>[p.i,p.v]),'stroke="var(--tx)"')+pts.map(p=>`<circle cx="${cx(p.i)}" cy="${y(p.v)}" r="${p===last?4:2.5}" fill="var(--tx)" stroke="var(--card)" stroke-width="${p===last?2:0}"/>`).join('')+`<text x="${cx(last.i)}" y="${y(last.v)-8}" text-anchor="middle" style="${halo}">${last.v}</text>`:''}</svg>`;}
-/* 年休グラフの枠。左右の矢印で年を切り替えます。年の途中に基準日がある年は、その前の分を含まないことを添えます */
+/* 年休グラフの枠。左右の矢印で年を切り替えます */
 function leaveChartCard(){
  const y=shownLeaveYear(),b=D.initialValues.baseDate,nav=(v,l,i,off)=>`<button class="nav" data-act="leaveyear" data-v="${v}" aria-label="${l}" ${off?'disabled':''}>${ic(i)}</button>`;
- return `<section class="grow1 lvc"><div class="gh"><span class="row">${nav(-1,'前年','left',y<=+b.slice(0,4))}<h2>${y}年の年休取得（日）</h2>${nav(1,'翌年','right',y>=+today().slice(0,4))}</span><span><i class="sw ln"></i>累計　<i class="sw"></i>月別</span></div><div class="card"><div id="lchart"></div></div>${b.slice(0,4)===String(y)&&b.slice(5)!=='01-01'?`<p class="gf">基準日（${jy(b)}）より前の取得は含みません。</p>`:''}</section>`;}
-/* 年休レポート：年度ごとの残り、月別の取得グラフ、年5日の取得義務、履歴 */
+ return `<section class="grow1 lvc"><div class="gh"><span class="row">${nav(-1,'前年','left',y<=+b.slice(0,4))}<h2>${y}年の年休取得（日）</h2>${nav(1,'翌年','right',y>=+today().slice(0,4))}</span><span><i class="sw ln"></i>累計　<i class="sw"></i>月別</span></div><div class="card"><div id="lchart"></div></div></section>`;}
+/* 年休レポート：月別の取得グラフ、年度ごとの残り、年5日の取得義務、履歴 */
 function repLeave(){
  const t=today(),L=C.computeLeave(D,t),y=C.leaveYearStats(D,t),max=L.total||1,ev=leaveLog();
  // 先に使う（先に失効する）年度分ほど、濃い青にします
  const col=['var(--accent)','var(--accent-2)','var(--accent-3)'];
- return `<section><h2 class="gh">年休の残り</h2><div class="card list"><div style="padding-top:10px;padding-bottom:4px"><div class="big s">${lv(L.total)}</div>${L.shortage?`<div class="bad sub">残高が${lv(L.shortage)}足りません</div>`:''}<div class="bar">${L.buckets.map((b,i)=>b.hours?`<i style="width:${b.hours/max*100}%;background:${col[i]}"></i>`:'').join('')}</div></div>
- <div class="kv" style="padding-right:0">${L.buckets.map((b,i)=>kv(`<i class="sw" style="background:${col[i]}"></i>${b.label} <small class="sub">${jy(b.expires)}失効</small>`,lv(b.hours))).join('')}${L.planned?kv('この先の予定',`−${lv(L.planned)}`):''}</div></div></section>
- ${leaveChartCard()}
- <section><h2 class="gh"><span>年5日の取得義務</span><span>${jy(y.start)}〜${jy(C.addDays(y.next,-1))}</span></h2><div class="card"><div class="row sp"><span><b>${y.dutyDays}日</b> / 5日</span><span class="sub">${y.dutyDays>=5?'達成':`あと${C.round(5-y.dutyDays)}日`}</span></div><div class="bar" style="margin-bottom:2px"><i style="width:${Math.min(100,y.dutyDays*20)}%"></i></div></div><p class="gf">全休・午前・午後が対象です。</p></section>
+ return `${leaveChartCard()}
+ <section><h2 class="gh">年休の残り</h2><div class="card list"><div style="padding-top:10px;padding-bottom:4px"><div class="row sp"><div class="big s">${lv(L.total)}</div>${L.planned?`<span class="sub">この先の予定 −${lv(L.planned)}</span>`:''}</div>${L.shortage?`<div class="bad sub">残高が${lv(L.shortage)}足りません</div>`:''}<div class="bar">${L.buckets.map((b,i)=>b.hours?`<i style="width:${b.hours/max*100}%;background:${col[i]}"></i>`:'').join('')}</div></div>
+ <div class="kv" style="padding-right:0">${L.buckets.map((b,i)=>kv(`<i class="sw" style="background:${col[i]}"></i>${b.label} <small class="sub">${jy(b.expires)}失効</small>`,lv(b.hours))).join('')}</div></div></section>
+ <section><h2 class="gh"><span>年5日の取得義務</span><span>${jy(y.start)}〜${jy(C.addDays(y.next,-1))}</span></h2><div class="card"><div class="row sp"><span><b>${y.dutyDays}日</b> / 5日 <small class="sub">（全休・午前・午後）</small></span><span class="sub">${y.dutyDays>=5?'達成':`あと${C.round(5-y.dutyDays)}日`}</span></div><div class="bar" style="margin-bottom:2px"><i style="width:${Math.min(100,y.dutyDays*20)}%"></i></div></div></section>
  <section class="hist"><h2 class="gh"><span>履歴</span><span><button class="txt" data-act="adjust" data-v="leave">手動調整</button>${ev.length?`<button class="txt" data-act="log">すべて見る（${ev.length}）</button>`:''}</span></h2><div id="hist"><div class="card list">${ev.slice(0,20).map(e=>`<div class="log row sp"><span class="grow"><span class="sub">${jy(e.date)}</span> ${esc(e.label)}</span>${logHours(e)}</div>`).join('')||'<div class="log sub">まだ履歴はありません</div>'}</div></div></section>`;}
+/* 残業グラフの枠の高さ。残業レポートを見えない所に同じ大きさで組み立てて測り、すぐに取り除きます */
+function otChartHeight(){
+ const m=$('#main'),c=m.cloneNode(false);c.removeAttribute('id');c.setAttribute('aria-hidden','true');
+ c.style.cssText=`position:absolute;visibility:hidden;left:0;top:0;width:${m.offsetWidth}px;height:${m.offsetHeight}px`;
+ c.innerHTML='<div class="seg"><button>残業</button></div>'+repOt();m.after(c);
+ const h=c.querySelector('.grow1').getBoundingClientRect().height;c.remove();return h;}
 /* 実際の空き高さに合わせてグラフを描き、履歴は入る件数だけ残す */
 function fitReport(){
  const c=$('#chart'),l=$('#lchart'),h=$('#hist');
  if(c)c.innerHTML=chart(yearMonths(),Math.max(280,c.clientWidth),Math.max(110,c.clientHeight));
- if(l)l.innerHTML=leaveChart(C.leaveMonths(D,shownLeaveYear(),today()),Math.max(280,l.clientWidth),Math.max(90,l.clientHeight));
+ if(l){l.closest('.lvc').style.setProperty('--ot-h',otChartHeight()+'px');l.innerHTML=leaveChart(C.leaveMonths(D,shownLeaveYear(),today()),Math.max(280,l.clientWidth),Math.max(90,l.clientHeight));}
  if(h){const end=h.getBoundingClientRect().bottom+1,list=h.firstElementChild;while(list.lastElementChild&&list.lastElementChild.getBoundingClientRect().bottom>end)list.lastElementChild.remove();
   // 1件も入らない小さい画面では、空の枠を残さず「すべて見る」だけにします
   list.hidden=!list.children.length;}}
